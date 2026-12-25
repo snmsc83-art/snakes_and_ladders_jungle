@@ -1,0 +1,3107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Snakes &amp; Ladders: Jungle</title>
+  <!-- YouTube Playables SDK v1 MUST load first before any game script -->
+  <script src="https://www.youtube.com/game_api/v1"></script>
+  <style>
+    :root {
+      --wood-dark: #4a2511;
+      --wood-mid: #8b4513;
+      --wood-light: #d9822b;
+      --cream: #fff8e7;
+      --gold: #fde047;
+      --ink: #181326;
+      --emerald: #16a34a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @font-face {
+      font-family: 'JungleFun';
+      src: url('assets/jungle_fun.woff2') format('woff2');
+      font-weight: 400 900;
+      font-style: normal;
+      font-display: block;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b4332;
+      color: var(--cream);
+      font-family: 'JungleFun', sans-serif;
+      font-synthesis: none;
+    }
+
+    button, input, select {
+      font-family: 'JungleFun', sans-serif;
+      font-synthesis: none;
+    }
+
+    /* Full-bleed sunlit jungle backdrop + living ambient wildlife canvas */
+    #bg-fx {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: max(8px, env(safe-area-inset-top, 0px)) 10px max(10px, env(safe-area-inset-bottom, 0px)) 10px;
+    }
+
+    @media (min-aspect-ratio: 6/5) {
+      #app {
+        flex-direction: row;
+        gap: 18px;
+        padding: 12px 20px;
+      }
+    }
+
+    #board-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      filter: drop-shadow(0 12px 22px rgba(10, 25, 14, 0.55));
+    }
+
+    #board-canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Carved wooden control dock */
+    #dock {
+      width: min(392px, 100%);
+      position: relative;
+      background: linear-gradient(165deg, rgba(94, 48, 22, 0.86) 0%, rgba(56, 26, 11, 0.92) 48%, rgba(36, 16, 7, 0.95) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2.5px solid #f59e0b;
+      box-shadow:
+        0 14px 30px rgba(0, 0, 0, 0.52),
+        0 0 0 2px rgba(254, 240, 138, 0.28),
+        inset 0 2px 0 rgba(255, 248, 210, 0.38),
+        inset 0 -3px 10px rgba(0, 0, 0, 0.38);
+      border-radius: 18px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    @media (min-aspect-ratio: 6/5) {
+      #dock {
+        width: 304px;
+        max-height: 94vh;
+      }
+    }
+
+    .dock-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mode-pill {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #166534, #14532d);
+      border: 2px solid #4ade80;
+      color: #fef9c3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    }
+
+    .dock-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .wood-mini-btn {
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      border: 2px solid #f59e0b;
+      background: linear-gradient(180deg, #b45309, #78350f);
+      color: #fffbeb;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #451a03;
+    }
+
+    .wood-mini-btn:active {
+      transform: translateY(1px);
+    }
+
+    .wood-mini-btn.secondary {
+      border-color: #a16207;
+      background: linear-gradient(180deg, #5c2e14, #3b1c0b);
+    }
+
+    .players-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .p-card {
+      background: rgba(24, 12, 6, 0.62);
+      border: 2px solid #7c4019;
+      border-radius: 10px;
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      gap: 4px;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .p-card.active {
+      border-color: #fde047;
+      background: rgba(120, 53, 15, 0.72);
+      box-shadow: 0 0 0 1px #fde047 inset, 0 0 10px rgba(250, 204, 21, 0.35);
+      transform: scale(1.02);
+    }
+
+    .p-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .p-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .p-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    #status-bar {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #fef9c3;
+      min-height: 22px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(20, 10, 4, 0.58);
+      border: 1.5px solid #6b3413;
+      border-radius: 9px;
+      padding: 5px 8px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Carved wood 3D physics dice tray */
+    #dice-tray-wrap {
+      position: relative;
+      width: 100%;
+      height: 106px;
+      border-radius: 12px;
+      border: 3px solid #c97324;
+      background: radial-gradient(circle at 50% 42%, #245735 0%, #143621 75%, #0c2214 100%);
+      box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.55), 0 2px 0 rgba(255, 224, 150, 0.22);
+      overflow: hidden;
+      transition: border-color 0.18s ease;
+    }
+
+    #dice-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #dice-pill {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(24, 19, 38, 0.8);
+      border: 1.5px solid #fde047;
+      color: #fef08a;
+    }
+
+    .roll-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .roll-btn-row {
+      display: grid;
+      grid-template-columns: 82px 1fr;
+      gap: 7px;
+      align-items: stretch;
+    }
+
+    #dice-reset-btn {
+      min-height: 46px;
+      padding: 4px 6px;
+      border: 2.5px solid #fbbf24;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #92400e, #5c270a);
+      color: #fef3c7;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    #dice-reset-btn:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    #dice-reset-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    #dice-reset-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    #roll-btn {
+      width: 100%;
+      min-height: 46px;
+      border: 2.5px solid #93c5fd;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: none;
+      text-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease;
+    }
+
+    #roll-btn:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+
+    #roll-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    @keyframes turnGlowPulse {
+      0%, 100% {
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.38), 0 0 0 0 rgba(250, 204, 21, 0.0);
+      }
+      50% {
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.52), 0 0 16px 3px rgba(250, 204, 21, 0.58);
+      }
+    }
+
+    #roll-btn.turn-glow:not(:disabled) {
+      animation: turnGlowPulse 1.65s ease-in-out infinite;
+    }
+
+    #roll-btn.charging {
+      background: linear-gradient(180deg, #f59e0b, #b45309) !important;
+      border-color: #fef08a !important;
+      animation: none !important;
+    }
+
+    .force-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1.5px solid #7c4019;
+      overflow: hidden;
+    }
+
+    #force-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #4ade80, #facc15, #f97316);
+      transition: width 0.03s linear;
+    }
+
+    .dock-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #fde68a;
+      font-weight: 800;
+      opacity: 0.92;
+      flex-shrink: 0;
+      padding-top: 2px;
+    }
+
+    /* Overlay banners inside board-stage */
+    .board-overlay {
+      display: none;
+      position: absolute;
+      inset: 6%;
+      background: rgba(24, 15, 10, 0.9);
+      border: 3px solid #f59e0b;
+      border-radius: 18px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 20px;
+      z-index: 12;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+    }
+
+    .board-overlay.visible {
+      display: flex;
+    }
+
+    .board-overlay h2 {
+      font-size: 25px;
+      font-weight: 900;
+      color: #fef08a;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+    }
+
+    .board-overlay p {
+      font-size: 13.5px;
+      color: #fde68a;
+      line-height: 1.4;
+      max-width: 280px;
+    }
+
+    .overlay-icon {
+      width: 74px;
+      height: 74px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .cta-btn {
+      min-height: 46px;
+      padding: 10px 20px;
+      border-radius: 12px;
+      border: 2.5px solid #86efac;
+      background: linear-gradient(180deg, #22c55e, #15803d);
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #14532d;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .cta-btn.gold {
+      border-color: #fef08a;
+      background: linear-gradient(180deg, #f59e0b, #b45309);
+      box-shadow: 0 4px 0 #78350f;
+    }
+
+    .cta-btn.secondary {
+      border-color: #d97706;
+      background: linear-gradient(180deg, #5c2e14, #3b1c0b);
+      box-shadow: 0 4px 0 #240f05;
+    }
+
+    /* Setup & Pause modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 18, 12, 0.8);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .setup-card {
+      width: min(380px, 100%);
+      background: linear-gradient(180deg, #4a2511 0%, #2b1307 100%);
+      border: 3px solid #d9822b;
+      border-radius: 16px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 92vh;
+      overflow-y: auto;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .setup-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .setup-header h3 {
+      font-size: 16px;
+      font-weight: 900;
+      color: #fef08a;
+    }
+
+    .close-x {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 2px solid #b45309;
+      background: #3b1c0b;
+      color: #fef9c3;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .sec-label {
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #fcd34d;
+      margin-bottom: 6px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .preset-grid.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .preset-btn {
+      min-height: 38px;
+      background: #3b1c0b;
+      color: #fffbeb;
+      border: 2px solid #92400e;
+      border-radius: 10px;
+      padding: 6px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .preset-btn.active {
+      background: linear-gradient(180deg, #22c55e, #15803d);
+      border-color: #86efac;
+    }
+
+    .slots-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .slot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(20, 10, 4, 0.55);
+      border: 1.5px solid #7c4019;
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .slot-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 900;
+      min-width: 78px;
+    }
+
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      flex: 1;
+    }
+
+    .seg-btn {
+      min-height: 32px;
+      background: #241005;
+      color: #d6b896;
+      border: 1.5px solid #6b3413;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .seg-btn.active.human {
+      background: #16a34a;
+      border-color: #86efac;
+      color: #ffffff;
+    }
+
+    .seg-btn.active.bot {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #ffffff;
+    }
+
+    .seg-btn.active.off {
+      background: #57534e;
+      border-color: #a8a29e;
+      color: #ffffff;
+    }
+
+    #setup-warning {
+      display: none;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fecaca;
+      background: rgba(185, 28, 28, 0.35);
+      border: 1.5px solid #ef4444;
+      border-radius: 9px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+
+    #setup-warning.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-fx"></canvas>
+
+  <div id="app">
+    <div id="board-stage">
+      <canvas id="board-canvas"></canvas>
+
+      <!-- Snake Shield Rewarded Ad Offer Overlay -->
+      <div class="board-overlay" id="shield-overlay">
+        <img class="overlay-icon" id="shield-icon-img" alt="Snake Shield" />
+        <h2>SNAKE BITE!</h2>
+        <p id="shield-desc">Use Jungle Snake Shield (1x per match) to block this big drop?</p>
+        <div class="cta-row">
+          <button class="cta-btn gold" id="btn-use-shield" type="button">USE SHIELD (AD)</button>
+          <button class="cta-btn secondary" id="btn-skip-shield" type="button">SLIDE DOWN</button>
+        </div>
+      </div>
+
+      <!-- Victory Overlay -->
+      <div class="board-overlay" id="win-overlay">
+        <img class="overlay-icon" id="trophy-icon-img" alt="Victory Trophy" />
+        <h2 id="win-title">YOU WIN!</h2>
+        <p id="win-stats"></p>
+        <div class="cta-row">
+          <button class="cta-btn" id="rematch-btn" type="button">PLAY AGAIN</button>
+          <button class="cta-btn secondary" id="win-setup-btn" type="button">MATCH SETUP</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dock">
+      <div class="dock-top">
+        <span class="mode-pill" id="mode-badge">1v1 VS BOT</span>
+        <div class="dock-btns">
+          <button class="wood-mini-btn" id="btn-setup" type="button">⚙ SETUP</button>
+          <button class="wood-mini-btn secondary" id="btn-reset" type="button">RESET</button>
+        </div>
+      </div>
+
+      <div class="players-grid" id="players-grid"></div>
+      <div id="status-bar">Hold to roll!</div>
+
+      <div id="dice-tray-wrap">
+        <canvas id="dice-canvas"></canvas>
+        <span id="dice-pill">START: -</span>
+      </div>
+
+      <div class="roll-wrap">
+        <div class="roll-btn-row">
+          <button id="dice-reset-btn" type="button" title="Acak posisi dadu"><span>🎲</span><span>RESET</span></button>
+          <button id="roll-btn" type="button">HOLD TO ROLL</button>
+        </div>
+        <div class="force-track"><div id="force-fill"></div></div>
+      </div>
+
+      <div class="dock-footer">
+        <span id="turn-count-label">Round: 1</span>
+        <span id="turn-info">Win Streak: 0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings / Match Setup Modal -->
+  <div class="modal-backdrop" id="setup-modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="setup-card">
+      <div class="setup-header">
+        <h3 id="setup-title">⚙ Match Setup &amp; Modes</h3>
+        <button class="close-x" id="setup-close-x" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div>
+        <div class="sec-label">Vs Bot (Solo)</div>
+        <div class="preset-grid">
+          <button class="preset-btn" data-preset="1v1-bot" type="button">1v1 vs Bot</button>
+          <button class="preset-btn" data-preset="1v3-bot" type="button">1v3 vs Bots</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">Pass &amp; Play (Local PvP)</div>
+        <div class="preset-grid three">
+          <button class="preset-btn" data-preset="2p-pvp" type="button">2P Local</button>
+          <button class="preset-btn" data-preset="3p-pvp" type="button">3P Local</button>
+          <button class="preset-btn" data-preset="4p-pvp" type="button">4P Local</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">Custom Slots (Human / Bot / Off)</div>
+        <div class="slots-list" id="slots-list"></div>
+      </div>
+
+      <div id="setup-warning">Select at least 2 active players (Human or Bot).</div>
+
+      <div class="cta-row">
+        <button class="cta-btn secondary" id="setup-cancel-btn" type="button">CANCEL</button>
+        <button class="cta-btn" id="setup-apply-btn" type="button" style="flex:1">APPLY &amp; START</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay (SDK onPause) -->
+  <div class="modal-backdrop" id="pause-modal" role="dialog" aria-modal="true">
+    <div class="setup-card" style="text-align:center; align-items:center;">
+      <h3 style="font-size:22px; color:#fef08a;">PAUSED</h3>
+      <p style="font-size:13.5px; color:#fde68a;">Your match progress is safely preserved.</p>
+      <button class="cta-btn" id="resume-btn" type="button" style="width:100%;">RESUME GAME</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. CENTRALIZED BALANCING CONFIG (GAME_CONFIG)
+     * =========================================================================
+     */
+    const GAME_CONFIG = {
+      gridSize: 10,
+      totalTiles: 100,
+
+      // Pure 3D Rigid-Body Dice Physics (0% hardcoded / rigged outcomes!)
+      maxHoldChargeMs: 950,
+      diceGravity: 1180,
+      diceRestitution: 0.56,
+      diceWallBounce: 0.68,
+      diceFriction: 0.84,
+      diceAngularDrag: 0.985,
+
+      // Fast 60-90s match pacing
+      stepMs: 255,
+      slideMs: 620,
+      botThinkMs: 420,
+
+      // Tactical rules & monetization thresholds
+      maxConsecutiveSixes: 2,
+      bumpKnockback: 2,
+      snakeShieldMinDrop: 15,
+      interstitialEveryMatches: 2,
+      interstitialCooldownMs: 60000,
+
+      // Balanced 10x10 Ladders (7) and Snakes (7)
+      ladders: [
+        { from: 4,  to: 25 },
+        { from: 13, to: 46 },
+        { from: 22, to: 41 },
+        { from: 33, to: 52 },
+        { from: 42, to: 63 },
+        { from: 62, to: 81 },
+        { from: 74, to: 92 }
+      ],
+      snakes: [
+        { from: 27, to: 7,  c1: '#ed2121', c2: '#9b0b12', ink: '#520808', spot: '#fef08a', headIdx: 0 },
+        { from: 40, to: 18, c1: '#a847e9', c2: '#591a9c', ink: '#2e0c54', spot: '#e9d5ff', headIdx: 3 },
+        { from: 54, to: 31, c1: '#f98a1f', c2: '#c44406', ink: '#662104', spot: '#fef08a', headIdx: 1 },
+        { from: 66, to: 45, c1: '#f43d99', c2: '#a30d58', ink: '#5e0834', spot: '#fce7f3', headIdx: 2 },
+        { from: 76, to: 58, c1: '#2e8cf1', c2: '#0c4a9e', ink: '#0a2554', spot: '#e0f2fe', headIdx: 4 },
+        { from: 89, to: 53, c1: '#f43d99', c2: '#9e0b54', ink: '#5e0834', spot: '#fde047', headIdx: 2 },
+        { from: 98, to: 79, c1: '#ed2121', c2: '#8f080f', ink: '#520808', spot: '#fde047', headIdx: 0 }
+      ]
+    };
+
+    const ASSET_URIS = {"bg": "assets/jungle_bg_16x9.webp", "frame": "assets/board_frame_cutout.webp", "pawns": "assets/pawns_atlas.webp", "vfx": "assets/vfx_atlas.webp", "animals": "assets/animals_atlas.webp", "props": "assets/props_vfx_atlas.webp", "parrot": "assets/parrot_flap_4f.webp", "burst": "assets/burst_4f.webp", "butterfly": "assets/butterfly_modular.webp", "toucan": "assets/toucan_flap_4f.webp", "firefly": "assets/firefly_modular.webp", "snakeHeads": "assets/snake_heads_atlas.webp"};
+
+    const SLOT_DEFS = [
+      { slot: 1, label: 'Blue',   color: '#2563eb', gradA: '#3b82f6', gradB: '#1d4ed8', border: '#93c5fd', pawnCell: [0, 0] },
+      { slot: 2, label: 'Red',    color: '#dc2626', gradA: '#ef4444', gradB: '#b91c1c', border: '#fca5a5', pawnCell: [1, 0] },
+      { slot: 3, label: 'Purple', color: '#9333ea', gradA: '#a855f7', gradB: '#7e22ce', border: '#d8b4fe', pawnCell: [0, 1] },
+      { slot: 4, label: 'Orange', color: '#ea580c', gradA: '#f97316', gradB: '#c2410c', border: '#fdba74', pawnCell: [1, 1] }
+    ];
+
+    const PRESETS = {
+      '1v1-bot': ['human', 'bot',   'off',   'off'  ],
+      '1v3-bot': ['human', 'bot',   'bot',   'bot'  ],
+      '2p-pvp':  ['human', 'human', 'off',   'off'  ],
+      '3p-pvp':  ['human', 'human', 'human', 'off'  ],
+      '4p-pvp':  ['human', 'human', 'human', 'human']
+    };
+
+    /**
+     * =========================================================================
+     * 2. YOUTUBE PLAYABLES SDK v1 PRODUCTION BRIDGE
+     * =========================================================================
+     */
+    const PlayablesBridge = (() => {
+      const STORAGE_KEY = 'jungle_ladders_100_save_v1';
+      const hasYT = typeof window !== 'undefined' && typeof window.ytgame !== 'undefined';
+      const inPlayablesEnv = Boolean(hasYT && window.ytgame.IN_PLAYABLES_ENV);
+
+      let platformAudioEnabled = true;
+      let userAudioEnabled = true;
+      let hasLoadedData = false;
+      let saveCache = { bestWins: 0, winStreak: 0, slotTypes: ['human', 'bot', 'off', 'off'] };
+
+      return {
+        inPlayablesEnv,
+        get effectiveAudioEnabled() {
+          return platformAudioEnabled && userAudioEnabled;
+        },
+        firstFrameReady() {
+          if (hasYT && window.ytgame.game && typeof window.ytgame.game.firstFrameReady === 'function') {
+            try { window.ytgame.game.firstFrameReady(); } catch (_) {}
+          }
+        },
+        gameReady() {
+          if (hasYT && window.ytgame.game && typeof window.ytgame.game.gameReady === 'function') {
+            try { window.ytgame.game.gameReady(); } catch (_) {}
+          }
+        },
+        bindLifecycle({ onPause, onResume, onAudioChange }) {
+          if (hasYT && window.ytgame.system) {
+            if (inPlayablesEnv && typeof window.ytgame.system.isAudioEnabled === 'function') {
+              try { platformAudioEnabled = Boolean(window.ytgame.system.isAudioEnabled()); } catch (_) {}
+            }
+            if (inPlayablesEnv && typeof window.ytgame.system.onAudioEnabledChange === 'function') {
+              try {
+                window.ytgame.system.onAudioEnabledChange((en) => {
+                  platformAudioEnabled = Boolean(en);
+                  if (onAudioChange) onAudioChange(this.effectiveAudioEnabled);
+                });
+              } catch (_) {}
+            }
+            if (typeof window.ytgame.system.onPause === 'function') {
+              try {
+                window.ytgame.system.onPause(() => {
+                  if (hasLoadedData) this.saveData(saveCache);
+                  if (onPause) onPause();
+                });
+              } catch (_) {}
+            }
+            if (typeof window.ytgame.system.onResume === 'function') {
+              try {
+                window.ytgame.system.onResume(() => {
+                  if (onResume) onResume();
+                });
+              } catch (_) {}
+            }
+          }
+          if (!inPlayablesEnv && typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', () => {
+              if (document.hidden && onPause) onPause();
+            });
+          }
+        },
+        async loadData() {
+          if (inPlayablesEnv && window.ytgame.game && typeof window.ytgame.game.loadData === 'function') {
+            try {
+              const raw = await window.ytgame.game.loadData();
+              hasLoadedData = true;
+              if (raw && typeof raw === 'string') {
+                saveCache = { ...saveCache, ...JSON.parse(raw) };
+              }
+              return { ...saveCache };
+            } catch (_) {
+              hasLoadedData = true;
+              return { ...saveCache };
+            }
+          }
+          hasLoadedData = true;
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) saveCache = { ...saveCache, ...JSON.parse(raw) };
+          } catch (_) {}
+          return { ...saveCache };
+        },
+        async saveData(patch) {
+          if (!hasLoadedData) return false;
+          saveCache = { ...saveCache, ...patch };
+          const payload = JSON.stringify(saveCache);
+          if (payload.length > 3 * 1024 * 1024) return false;
+          if (inPlayablesEnv && window.ytgame.game && typeof window.ytgame.game.saveData === 'function') {
+            try { await window.ytgame.game.saveData(payload); return true; } catch (_) { return false; }
+          }
+          try { localStorage.setItem(STORAGE_KEY, payload); return true; } catch (_) { return false; }
+        },
+        async sendScore(val) {
+          const score = Math.floor(Number(val) || 0);
+          if (score <= 0) return;
+          if (inPlayablesEnv && window.ytgame.engagement && typeof window.ytgame.engagement.sendScore === 'function') {
+            try { await window.ytgame.engagement.sendScore({ value: score }); } catch (_) {}
+          }
+        },
+        async requestInterstitialAd() {
+          if (!inPlayablesEnv || !window.ytgame.ads || typeof window.ytgame.ads.requestInterstitialAd !== 'function') return false;
+          try { await window.ytgame.ads.requestInterstitialAd(); return true; } catch (_) { return false; }
+        },
+        async requestRewardedAd(rewardId) {
+          if (!inPlayablesEnv || !window.ytgame.ads || typeof window.ytgame.ads.requestRewardedAd !== 'function') {
+            // Local demo fallback so player can test Snake Shield cleanly outside Playables
+            return true;
+          }
+          try { await window.ytgame.ads.requestRewardedAd(rewardId); return true; } catch (_) { return false; }
+        }
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * 3. PROCEDURAL WEB AUDIO ENGINE (LIMITER + PLAYABLES MUTE GUARD)
+     * =========================================================================
+     */
+    const AudioEngine = (() => {
+      let ac = null;
+      let masterGain = null;
+      let preBus = null;
+
+      function ensureCtx() {
+        if (!PlayablesBridge.effectiveAudioEnabled) return null;
+        if (!ac) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          ac = new Ctx();
+          preBus = ac.createGain();
+          preBus.gain.value = 1.15;
+
+          const comp = ac.createDynamicsCompressor();
+          comp.threshold.value = -8;
+          comp.knee.value = 12;
+          comp.ratio.value = 6;
+          comp.attack.value = 0.004;
+          comp.release.value = 0.10;
+
+          masterGain = ac.createGain();
+          masterGain.gain.value = PlayablesBridge.effectiveAudioEnabled ? 0.96 : 0;
+
+          preBus.connect(comp);
+          comp.connect(masterGain);
+          masterGain.connect(ac.destination);
+        }
+        if (ac.state === 'suspended') {
+          ac.resume().catch(() => {});
+        }
+        return ac;
+      }
+
+      function syncEnabled(enabled) {
+        if (masterGain && ac) {
+          masterGain.gain.setTargetAtTime(enabled ? 0.96 : 0, ac.currentTime, 0.015);
+        }
+      }
+
+      function playTone(freq, dur, type = 'triangle', vol = 0.25, slideTo = null, delay = 0) {
+        const ctx = ensureCtx();
+        if (!ctx) return;
+        const t0 = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(preBus);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      }
+
+      function playNoise(dur, filterFreq, vol = 0.2, delay = 0) {
+        const ctx = ensureCtx();
+        if (!ctx) return;
+        const t0 = ctx.currentTime + delay;
+        const bufSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
+        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.value = filterFreq;
+        flt.Q.value = 1.6;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(vol, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(flt);
+        flt.connect(g);
+        g.connect(preBus);
+        src.start(t0);
+      }
+
+      return {
+        unlock() { ensureCtx(); },
+        syncEnabled,
+        click() { playTone(600, 0.07, 'triangle', 0.52, 820); },
+        diceRattle() { playNoise(0.038, 1250 + Math.random() * 550, 0.42); },
+        diceClack(intensity = 0.7) {
+          const v = Math.min(0.88, 0.36 + intensity * 0.52);
+          playNoise(0.055, 920 + Math.random() * 620, v);
+          playTone(250 + Math.random() * 140, 0.055, 'triangle', v * 0.85, 140);
+        },
+        hop(stepIdx) {
+          const scale = [392, 440, 494, 523, 587, 659, 784];
+          const f = scale[stepIdx % scale.length];
+          playTone(f * 0.88, 0.13, 'sine', 0.65, f * 1.28);
+          playTone(f * 1.5, 0.09, 'triangle', 0.34, f * 1.8, 0.015);
+        },
+        ladder() {
+          const notes = [523, 659, 784, 1046, 1318];
+          notes.forEach((n, i) => playTone(n, 0.17, 'triangle', 0.62, n * 1.04, i * 0.07));
+        },
+        snake() {
+          playTone(640, 0.48, 'triangle', 0.48, 145);
+          playTone(480, 0.42, 'triangle', 0.54, 115, 0.05);
+        },
+        bump() {
+          playTone(190, 0.18, 'triangle', 0.56, 62);
+          playNoise(0.13, 720, 0.68);
+          playTone(540, 0.14, 'triangle', 0.52, 240, 0.03);
+        },
+        shield() {
+          playTone(660, 0.18, 'triangle', 0.64, 990);
+          playTone(990, 0.25, 'sine', 0.62, 1320, 0.08);
+        },
+        win() {
+          const fanfare = [523, 659, 784, 1046, 784, 1046];
+          const times = [0, 0.09, 0.18, 0.28, 0.42, 0.52];
+          fanfare.forEach((f, i) => playTone(f, i === 5 ? 0.52 : 0.16, 'triangle', 0.68, null, times[i]));
+        }
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * 4. HYBRID PRO WEBP RGBA ASSET LOADER
+     * =========================================================================
+     */
+    const IMAGES = {};
+    function loadAllAssets() {
+      const entries = Object.entries(ASSET_URIS);
+      return Promise.all(entries.map(([key, src]) => new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => { IMAGES[key] = img; resolve(); };
+        img.onerror = () => { resolve(); };
+        img.src = src;
+      })));
+    }
+
+    function extractSpriteDataUrl(atlasImg, col, row, cell = 256) {
+      if (!atlasImg) return '';
+      const c = document.createElement('canvas');
+      c.width = cell; c.height = cell;
+      const g = c.getContext('2d');
+      g.drawImage(atlasImg, col * cell, row * cell, cell, cell, 0, 0, cell, cell);
+      return c.toDataURL('image/png');
+    }
+
+    /**
+     * =========================================================================
+     * 5. LIVING JUNGLE AMBIENT CANVAS (#bg-fx) — PARROT 4F, TOUCAN, BUTTERFLY,
+     *    DRIFTING LEAVES, HIBISCUS PETALS, ADDITIVE GLOWING FIREFLIES
+     * =========================================================================
+     */
+    const bgCanvas = document.getElementById('bg-fx');
+    const bgCtx = bgCanvas.getContext('2d');
+    let bgW = 1280, bgH = 720;
+
+    const ambient = {
+      parrots: [
+        { x: -120, y: 90, speed: 95, frameT: 0, scale: 0.34, dir: 1, cooldown: 1.5 }
+      ],
+      toucan: { x: 1400, y: 150, speed: -72, frameT: 0, scale: 0.34, bob: 0, cooldown: 2.5 },
+      butterflies: [
+        { x: 140, y: 220, vx: 34, vy: 10, phase: 0, flapPhase: 0, scale: 0.24 },
+        { x: 980, y: 360, vx: -30, vy: -8, phase: 2.1, flapPhase: 1.4, scale: 0.21 }
+      ],
+      leaves: Array.from({ length: 7 }, (_, i) => ({
+        x: Math.random() * 1280,
+        y: Math.random() * 720,
+        vx: 14 + Math.random() * 18,
+        vy: 16 + Math.random() * 20,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 1.4,
+        sway: Math.random() * Math.PI * 2,
+        scale: 0.14 + Math.random() * 0.1,
+        isFlower: i % 3 === 0
+      })),
+      fireflies: Array.from({ length: 10 }, () => ({
+        x: Math.random() * 1280,
+        y: Math.random() * 720,
+        vx: (Math.random() - 0.5) * 18,
+        vy: (Math.random() - 0.5) * 14,
+        pulse: Math.random() * Math.PI * 2,
+        scale: 0.12 + Math.random() * 0.06
+      }))
+    };
+
+    function updateAndRenderBg(dt, now) {
+      bgCtx.clearRect(0, 0, bgW, bgH);
+
+      // 1. Draw 16:9 Jungle Backdrop (cover-fit cleanly across all aspect ratios)
+      const bgImg = IMAGES.bg;
+      if (bgImg) {
+        const ir = bgImg.width / bgImg.height;
+        const cr = bgW / bgH;
+        let dw, dh, dx, dy;
+        if (cr > ir) {
+          dw = bgW; dh = bgW / ir; dx = 0; dy = (bgH - dh) * 0.5;
+        } else {
+          dh = bgH; dw = bgH * ir; dx = (bgW - dw) * 0.5; dy = 0;
+        }
+        bgCtx.drawImage(bgImg, dx, dy, dw, dh);
+
+        // Cute Tree Frog sitting directly on top of the mossy left jungle rock (world-locked to backdrop!)
+        if (IMAGES.animals) {
+          frogHop = Math.max(0, frogHop - dt * 3.5);
+          const hopY = Math.sin(frogHop * Math.PI) * (dh * 0.028);
+          const rockX = dx + dw * 0.248;
+          const rockY = dy + dh * 0.506;
+          const fSz = Math.max(38, dw * 0.048);
+          const breath = 1 + Math.sin(now * 0.0032) * 0.035;
+          const shScale = Math.max(0.55, 1 - Math.sin(frogHop * Math.PI) * 0.35);
+
+          bgCtx.save();
+          // Grounded mossy contact shadow hugging the flat boulder crown
+          bgCtx.fillStyle = 'rgba(20, 32, 12, 0.38)';
+          bgCtx.beginPath();
+          bgCtx.ellipse(rockX, rockY + fSz * 0.02, fSz * 0.34 * shScale, fSz * 0.09 * shScale, 0, 0, Math.PI * 2);
+          bgCtx.fill();
+
+          // Frog anchored squarely by webbed feet onto the mossy boulder surface
+          bgCtx.translate(rockX, rockY - hopY);
+          bgCtx.scale(breath, 2 - breath);
+          bgCtx.drawImage(IMAGES.animals, 256, 0, 256, 256, -fSz * 0.5, -fSz * 0.90, fSz, fSz);
+          bgCtx.restore();
+        }
+      }
+
+      // 2. Flying Parrot 4-Frame Flipbook
+      for (const p of ambient.parrots) {
+        if (p.cooldown > 0) {
+          p.cooldown -= dt;
+        } else {
+          p.x += p.speed * dt;
+          p.frameT += dt * 9.5;
+          const py = p.y + Math.sin(p.frameT * 0.7) * 12;
+          if (IMAGES.parrot) {
+            const fIdx = Math.floor(p.frameT) % 4;
+            const drawSz = 256 * p.scale;
+            bgCtx.save();
+            bgCtx.translate(p.x, py);
+            if (p.dir < 0) bgCtx.scale(-1, 1);
+            bgCtx.drawImage(IMAGES.parrot, fIdx * 256, 0, 256, 256, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+            bgCtx.restore();
+          }
+          if (p.x > bgW + 140 || p.x < -140) {
+            p.dir = Math.random() < 0.5 ? 1 : -1;
+            p.speed = p.dir * (85 + Math.random() * 40);
+            p.x = p.dir > 0 ? -110 : bgW + 110;
+            p.y = 55 + Math.random() * Math.min(220, bgH * 0.34);
+            p.cooldown = 3 + Math.random() * 5;
+          }
+        }
+      }
+
+      // 3. Flying Toucan 4-Frame Wing-Flap Flipbook
+      const tc = ambient.toucan;
+      if (tc.cooldown > 0) {
+        tc.cooldown -= dt;
+      } else {
+        tc.x += tc.speed * dt;
+        tc.bob += dt * 4.5;
+        tc.frameT += dt * 9.0;
+        if (IMAGES.toucan) {
+          const fIdx = Math.floor(tc.frameT) % 4;
+          const drawSz = 256 * tc.scale;
+          const ty = tc.y + Math.sin(tc.bob) * 11;
+          bgCtx.save();
+          bgCtx.translate(tc.x, ty);
+          if (tc.speed < 0) bgCtx.scale(-1, 1);
+          bgCtx.drawImage(IMAGES.toucan, fIdx * 256, 0, 256, 256, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+          bgCtx.restore();
+        }
+        if (tc.x < -140 || tc.x > bgW + 140) {
+          const dir = Math.random() < 0.5 ? 1 : -1;
+          tc.speed = dir * (65 + Math.random() * 30);
+          tc.x = dir > 0 ? -110 : bgW + 110;
+          tc.y = 70 + Math.random() * Math.min(200, bgH * 0.3);
+          tc.cooldown = 5 + Math.random() * 6;
+        }
+      }
+
+      // 4. Drifting Leaves & Hibiscus Petals
+      for (const lf of ambient.leaves) {
+        lf.sway += dt * 1.9;
+        lf.x += (lf.vx + Math.sin(lf.sway) * 16) * dt;
+        lf.y += lf.vy * dt;
+        lf.rot += lf.vrot * dt;
+        if (lf.y > bgH + 40) { lf.y = -35; lf.x = Math.random() * bgW; }
+        if (lf.x > bgW + 40) lf.x = -35;
+        const img = lf.isFlower ? IMAGES.props : IMAGES.vfx;
+        if (img) {
+          const sx = lf.isFlower ? 256 : 256;
+          const sy = lf.isFlower ? 256 : 0;
+          const sz = 256 * lf.scale;
+          bgCtx.save();
+          bgCtx.translate(lf.x, lf.y);
+          bgCtx.rotate(lf.rot);
+          bgCtx.globalAlpha = 0.85;
+          bgCtx.drawImage(img, sx, sy, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+          bgCtx.restore();
+        }
+      }
+
+      // 5. Modular 3-Part Flapping Butterflies (Left Wing | Body | Right Wing)
+      if (IMAGES.butterfly) {
+        for (const bf of ambient.butterflies) {
+          bf.phase += dt * 1.3;
+          bf.flapPhase += dt * 15;
+          const vx = bf.vx + Math.cos(bf.phase * 1.4) * 18;
+          const vy = bf.vy + Math.sin(bf.phase * 2.1) * 16;
+          bf.x += vx * dt;
+          bf.y += vy * dt;
+          if (bf.x > bgW + 60) bf.x = -50;
+          if (bf.x < -60) bf.x = bgW + 50;
+          if (bf.y > bgH - 40) bf.vy = -Math.abs(bf.vy);
+          if (bf.y < 40) bf.vy = Math.abs(bf.vy);
+
+          const ang = Math.atan2(vy, vx) + Math.PI * 0.5;
+          const flapScale = 0.22 + 0.78 * Math.abs(Math.cos(bf.flapPhase));
+          const sz = 256 * bf.scale;
+
+          bgCtx.save();
+          bgCtx.translate(bf.x, bf.y);
+          bgCtx.rotate(ang);
+          // Left Wing (cell 0)
+          bgCtx.save();
+          bgCtx.scale(flapScale, 1);
+          bgCtx.drawImage(IMAGES.butterfly, 0, 0, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+          bgCtx.restore();
+          // Right Wing (cell 2)
+          bgCtx.save();
+          bgCtx.scale(flapScale, 1);
+          bgCtx.drawImage(IMAGES.butterfly, 512, 0, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+          bgCtx.restore();
+          // Body + Antennae (cell 1)
+          bgCtx.drawImage(IMAGES.butterfly, 256, 0, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+          bgCtx.restore();
+        }
+      }
+
+      // 6. Glowing Fireflies (Additive Radial Glow + Firefly Sprite)
+      for (const ff of ambient.fireflies) {
+        ff.pulse += dt * 3.8;
+        ff.x += ff.vx * dt + Math.sin(ff.pulse * 0.6) * 8 * dt;
+        ff.y += ff.vy * dt + Math.cos(ff.pulse * 0.5) * 6 * dt;
+        if (ff.x < 10) ff.vx = Math.abs(ff.vx);
+        if (ff.x > bgW - 10) ff.vx = -Math.abs(ff.vx);
+        if (ff.y < 10) ff.vy = Math.abs(ff.vy);
+        if (ff.y > bgH - 10) ff.vy = -Math.abs(ff.vy);
+
+        const glowA = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(ff.pulse));
+        bgCtx.save();
+        bgCtx.globalCompositeOperation = 'lighter';
+        const rad = 22 + 10 * glowA;
+        const grad = bgCtx.createRadialGradient(ff.x, ff.y, 1, ff.x, ff.y, rad);
+        grad.addColorStop(0, `rgba(254, 240, 138, ${glowA})`);
+        grad.addColorStop(0.5, `rgba(250, 204, 21, ${glowA * 0.35})`);
+        grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        bgCtx.fillStyle = grad;
+        bgCtx.beginPath();
+        bgCtx.arc(ff.x, ff.y, rad, 0, Math.PI * 2);
+        bgCtx.fill();
+        bgCtx.restore();
+
+        if (IMAGES.firefly) {
+          const sz = 256 * ff.scale;
+          const flap = Math.sin(ff.pulse * 11.5);
+          bgCtx.save();
+          bgCtx.translate(ff.x, ff.y);
+          if (ff.vx > 0) bgCtx.scale(-1, 1);
+          // Rapidly flapping translucent wings hinged near thorax
+          bgCtx.save();
+          bgCtx.translate(-sz * 0.04, -sz * 0.06);
+          bgCtx.rotate(flap * 0.42);
+          bgCtx.scale(1, 0.38 + 0.62 * Math.abs(Math.cos(ff.pulse * 11.5)));
+          bgCtx.translate(sz * 0.04, sz * 0.06);
+          bgCtx.drawImage(IMAGES.firefly, 256, 0, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+          bgCtx.restore();
+          // Firefly body & glowing tail
+          bgCtx.drawImage(IMAGES.firefly, 0, 0, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+          bgCtx.restore();
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. TRUE 3D RIGID-BODY QUATERNION DICE PHYSICS (ZERO HARDCODE!)
+     * =========================================================================
+     */
+    const CUBE_VERTS = [
+      [-1, -1, -1], [ 1, -1, -1], [ 1,  1, -1], [-1,  1, -1],
+      [-1, -1,  1], [ 1, -1,  1], [ 1,  1,  1], [-1,  1,  1]
+    ];
+    const CUBE_FACES = [
+      { val: 1, idx: [4, 5, 6, 7], n: [ 0,  0,  1], u: [ 1,  0,  0], v: [ 0,  1,  0] },
+      { val: 6, idx: [0, 3, 2, 1], n: [ 0,  0, -1], u: [-1,  0,  0], v: [ 0,  1,  0] },
+      { val: 2, idx: [1, 2, 6, 5], n: [ 1,  0,  0], u: [ 0,  1,  0], v: [ 0,  0,  1] },
+      { val: 5, idx: [0, 4, 7, 3], n: [-1,  0,  0], u: [ 0, -1,  0], v: [ 0,  0,  1] },
+      { val: 3, idx: [3, 7, 6, 2], n: [ 0,  1,  0], u: [ 1,  0,  0], v: [ 0,  0, -1] },
+      { val: 4, idx: [0, 1, 5, 4], n: [ 0, -1,  0], u: [ 1,  0,  0], v: [ 0,  0,  1] }
+    ];
+    const PIP_COORDS = {
+      1: [[0, 0]],
+      2: [[-0.45, -0.45], [0.45, 0.45]],
+      3: [[-0.48, -0.48], [0, 0], [0.48, 0.48]],
+      4: [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]],
+      5: [[-0.48, -0.48], [0.48, -0.48], [0, 0], [-0.48, 0.48], [0.48, 0.48]],
+      6: [[-0.45, -0.50], [0.45, -0.50], [-0.45, 0], [0.45, 0], [-0.45, 0.50], [0.45, 0.50]]
+    };
+
+    function qNorm(q) {
+      const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+      return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+    }
+    function qMul(a, b) {
+      return [
+        a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
+        a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
+        a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
+        a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0]
+      ];
+    }
+    function qFromAxisAngle(ax, ay, az, angle) {
+      const s = Math.sin(angle * 0.5);
+      return qNorm([Math.cos(angle * 0.5), ax * s, ay * s, az * s]);
+    }
+    function qRotateVec(q, v) {
+      const [w, x, y, z] = q;
+      const vx = v[0], vy = v[1], vz = v[2];
+      const tx = 2 * (y * vz - z * vy);
+      const ty = 2 * (z * vx - x * vz);
+      const tz = 2 * (x * vy - y * vx);
+      return [
+        vx + w * tx + (y * tz - z * ty),
+        vy + w * ty + (z * tx - x * tz),
+        vz + w * tz + (x * ty - y * tx)
+      ];
+    }
+
+    const FACE_BASE_QUATS = [
+      [1, 0, 0, 0],
+      qFromAxisAngle(0, 1, 0, Math.PI),
+      qFromAxisAngle(0, 1, 0, -Math.PI / 2),
+      qFromAxisAngle(0, 1, 0,  Math.PI / 2),
+      qFromAxisAngle(1, 0, 0,  Math.PI / 2),
+      qFromAxisAngle(1, 0, 0, -Math.PI / 2)
+    ];
+
+    const diceCanvas = document.getElementById('dice-canvas');
+    const dctx = diceCanvas.getContext('2d');
+    const dicePill = document.getElementById('dice-pill');
+    const diceTrayWrap = document.getElementById('dice-tray-wrap');
+
+    const dicePhys = {
+      w: 280, h: 106, radius: 22,
+      x: 140, y: 53, z: 0,
+      vx: 0, vy: 0, vz: 0,
+      wx: 0, wy: 0, wz: 0,
+      q: [1, 0, 0, 0],
+      rolling: false, settling: false,
+      targetQ: null, onSettled: null, settleTimer: 0,
+      rattleAccum: 0
+    };
+
+    function keepDiceLastOrientation() {
+      dicePhys.z = 0;
+      dicePhys.vx = dicePhys.vy = dicePhys.vz = 0;
+      dicePhys.wx = dicePhys.wy = dicePhys.wz = 0;
+      dicePhys.rolling = false;
+      dicePhys.settling = false;
+      dicePhys.onSettled = null;
+      dicePill.textContent = `START: ${readTopFaceValue()}`;
+    }
+
+    function randomizeDiceStartOrientation() {
+      const base = FACE_BASE_QUATS[Math.floor(Math.random() * 6)];
+      const yaw = qFromAxisAngle(0, 0, 1, Math.random() * Math.PI * 2);
+      dicePhys.q = qNorm(qMul(yaw, base));
+      dicePhys.x = dicePhys.w * (0.28 + Math.random() * 0.44);
+      dicePhys.y = dicePhys.h * (0.35 + Math.random() * 0.30);
+      dicePhys.z = 0;
+      dicePhys.vx = dicePhys.vy = dicePhys.vz = 0;
+      dicePhys.wx = dicePhys.wy = dicePhys.wz = 0;
+      dicePhys.rolling = false;
+      dicePhys.settling = false;
+      dicePhys.onSettled = null;
+      dicePill.textContent = `START: ${readTopFaceValue()}`;
+    }
+
+    function readTopFaceInfo() {
+      let bestFace = CUBE_FACES[0];
+      let bestDot = -Infinity;
+      for (const f of CUBE_FACES) {
+        const rn = qRotateVec(dicePhys.q, f.n);
+        if (rn[2] > bestDot) { bestDot = rn[2]; bestFace = f; }
+      }
+      return { face: bestFace, dot: bestDot };
+    }
+    function readTopFaceValue() { return readTopFaceInfo().face.val; }
+
+    function throwDiceWithPhysics(force01, onSettled) {
+      const f = Math.max(0.14, Math.min(1.0, force01));
+      const throwAngle = Math.random() * Math.PI * 2;
+      const horizSpeed = (160 + f * 390) * (0.8 + Math.random() * 0.4);
+      dicePhys.vx = Math.cos(throwAngle) * horizSpeed;
+      dicePhys.vy = Math.sin(throwAngle) * horizSpeed;
+      dicePhys.vz = (260 + f * 360) * (0.85 + Math.random() * 0.3);
+
+      const spinMag = 10 + f * 24;
+      const rx = (Math.random() - 0.5) * 2;
+      const ry = (Math.random() - 0.5) * 2;
+      const rz = (Math.random() - 0.5) * 2;
+      const rl = Math.hypot(rx, ry, rz) || 1;
+      dicePhys.wx = (rx / rl) * spinMag * (0.7 + Math.random() * 0.6);
+      dicePhys.wy = (ry / rl) * spinMag * (0.7 + Math.random() * 0.6);
+      dicePhys.wz = (rz / rl) * spinMag * (0.5 + Math.random() * 0.5);
+
+      dicePhys.rolling = true;
+      dicePhys.settling = false;
+      dicePhys.settleTimer = 0;
+      dicePhys.onSettled = onSettled;
+      dicePill.textContent = 'ROLLING...';
+      AudioEngine.diceClack(0.5 + f * 0.4);
+    }
+
+    function computeSnapQuaternion(currentQ) {
+      const { face } = readTopFaceInfo();
+      const baseQ = FACE_BASE_QUATS[CUBE_FACES.indexOf(face)];
+      const curU = qRotateVec(currentQ, face.u);
+      const baseU = qRotateVec(baseQ, face.u);
+      const yawQ = qFromAxisAngle(0, 0, 1, Math.atan2(curU[1], curU[0]) - Math.atan2(baseU[1], baseU[0]));
+      return qNorm(qMul(yawQ, baseQ));
+    }
+
+    function stepDicePhysics(dt) {
+      if (!dicePhys.rolling && !dicePhys.settling) return;
+      const pad = dicePhys.radius + 8;
+
+      if (dicePhys.rolling) {
+        dicePhys.vz -= GAME_CONFIG.diceGravity * dt;
+        dicePhys.x += dicePhys.vx * dt;
+        dicePhys.y += dicePhys.vy * dt;
+        dicePhys.z += dicePhys.vz * dt;
+
+        const wMag = Math.hypot(dicePhys.wx, dicePhys.wy, dicePhys.wz);
+        if (wMag > 0.001) {
+          const dq = qFromAxisAngle(dicePhys.wx / wMag, dicePhys.wy / wMag, dicePhys.wz / wMag, wMag * dt);
+          dicePhys.q = qNorm(qMul(dq, dicePhys.q));
+        }
+
+        if (dicePhys.x < pad) {
+          dicePhys.x = pad; dicePhys.vx = Math.abs(dicePhys.vx) * GAME_CONFIG.diceWallBounce;
+          dicePhys.wy += (Math.random() - 0.5) * 6;
+          AudioEngine.diceClack(Math.min(1, Math.abs(dicePhys.vx) / 360));
+        } else if (dicePhys.x > dicePhys.w - pad) {
+          dicePhys.x = dicePhys.w - pad; dicePhys.vx = -Math.abs(dicePhys.vx) * GAME_CONFIG.diceWallBounce;
+          dicePhys.wy += (Math.random() - 0.5) * 6;
+          AudioEngine.diceClack(Math.min(1, Math.abs(dicePhys.vx) / 360));
+        }
+        if (dicePhys.y < pad) {
+          dicePhys.y = pad; dicePhys.vy = Math.abs(dicePhys.vy) * GAME_CONFIG.diceWallBounce;
+          dicePhys.wx += (Math.random() - 0.5) * 6;
+          AudioEngine.diceClack(Math.min(1, Math.abs(dicePhys.vy) / 360));
+        } else if (dicePhys.y > dicePhys.h - pad) {
+          dicePhys.y = dicePhys.h - pad; dicePhys.vy = -Math.abs(dicePhys.vy) * GAME_CONFIG.diceWallBounce;
+          dicePhys.wx += (Math.random() - 0.5) * 6;
+          AudioEngine.diceClack(Math.min(1, Math.abs(dicePhys.vy) / 360));
+        }
+
+        if (dicePhys.z <= 0) {
+          dicePhys.z = 0;
+          if (Math.abs(dicePhys.vz) > 45) {
+            const hit = Math.min(1, Math.abs(dicePhys.vz) / 480);
+            AudioEngine.diceClack(hit);
+            dicePhys.vz = -dicePhys.vz * GAME_CONFIG.diceRestitution;
+            dicePhys.vx *= GAME_CONFIG.diceFriction;
+            dicePhys.vy *= GAME_CONFIG.diceFriction;
+            dicePhys.wx = dicePhys.wx * 0.72 + (dicePhys.vy * 0.025) + (Math.random() - 0.5) * 4;
+            dicePhys.wy = dicePhys.wy * 0.72 - (dicePhys.vx * 0.025) + (Math.random() - 0.5) * 4;
+            dicePhys.wz *= 0.78;
+          } else {
+            dicePhys.vz = 0;
+            dicePhys.vx *= Math.pow(0.08, dt);
+            dicePhys.vy *= Math.pow(0.08, dt);
+            dicePhys.wx *= Math.pow(0.05, dt);
+            dicePhys.wy *= Math.pow(0.05, dt);
+            dicePhys.wz *= Math.pow(0.05, dt);
+          }
+        } else {
+          const drag = Math.pow(GAME_CONFIG.diceAngularDrag, dt * 60);
+          dicePhys.wx *= drag; dicePhys.wy *= drag; dicePhys.wz *= drag;
+        }
+
+        const speed = Math.hypot(dicePhys.vx, dicePhys.vy, dicePhys.vz);
+        const spin = Math.hypot(dicePhys.wx, dicePhys.wy, dicePhys.wz);
+        if (dicePhys.z === 0 && speed < 22 && spin < 1.6) {
+          dicePhys.rolling = false;
+          dicePhys.settling = true;
+          dicePhys.settleTimer = 0;
+          dicePhys.targetQ = computeSnapQuaternion(dicePhys.q);
+        }
+      } else if (dicePhys.settling) {
+        dicePhys.settleTimer += dt;
+        const t = Math.min(1, dicePhys.settleTimer / 0.14);
+        const dot = dicePhys.q[0]*dicePhys.targetQ[0] + dicePhys.q[1]*dicePhys.targetQ[1] +
+                    dicePhys.q[2]*dicePhys.targetQ[2] + dicePhys.q[3]*dicePhys.targetQ[3];
+        const s = dot < 0 ? -1 : 1;
+        dicePhys.q = qNorm([
+          dicePhys.q[0] + (s * dicePhys.targetQ[0] - dicePhys.q[0]) * t,
+          dicePhys.q[1] + (s * dicePhys.targetQ[1] - dicePhys.q[1]) * t,
+          dicePhys.q[2] + (s * dicePhys.targetQ[2] - dicePhys.q[2]) * t,
+          dicePhys.q[3] + (s * dicePhys.targetQ[3] - dicePhys.q[3]) * t
+        ]);
+        if (t >= 1) {
+          dicePhys.q = dicePhys.targetQ;
+          dicePhys.settling = false;
+          const resultVal = readTopFaceValue();
+          dicePill.textContent = `ROLLED: ${resultVal}`;
+          const cb = dicePhys.onSettled;
+          dicePhys.onSettled = null;
+          if (cb) cb(resultVal);
+        }
+      }
+    }
+
+    function renderDiceTray() {
+      const w = dicePhys.w, h = dicePhys.h;
+      dctx.clearRect(0, 0, w, h);
+
+      // Subtle felt diamond pattern
+      dctx.strokeStyle = 'rgba(254, 240, 138, 0.08)';
+      dctx.lineWidth = 1;
+      for (let gx = 24; gx < w; gx += 24) {
+        dctx.beginPath(); dctx.moveTo(gx, 0); dctx.lineTo(gx, h); dctx.stroke();
+      }
+      for (let gy = 24; gy < h; gy += 24) {
+        dctx.beginPath(); dctx.moveTo(0, gy); dctx.lineTo(w, gy); dctx.stroke();
+      }
+
+      let shakeX = 0, shakeY = 0;
+      if (state.isHolding && state.phase === 'CHARGING') {
+        const amp = 1.6 + state.chargeForce * 5.8;
+        shakeX = (Math.random() - 0.5) * amp * 2;
+        shakeY = (Math.random() - 0.5) * amp * 2;
+      }
+
+      const cx = dicePhys.x + shakeX;
+      const cy = dicePhys.y + shakeY;
+      const lift = dicePhys.z * 0.28;
+      const scale = dicePhys.radius * (1 + dicePhys.z * 0.0022);
+
+      // 2-Layer Physics Shadow (Contact + Height-reactive Cast)
+      dctx.save();
+      const castScale = Math.max(0.55, 1 - dicePhys.z * 0.0018);
+      const shR = dicePhys.radius * 1.18 * castScale;
+      dctx.fillStyle = `rgba(6, 18, 10, ${Math.max(0.12, 0.52 - dicePhys.z * 0.0022)})`;
+      dctx.beginPath();
+      dctx.ellipse(cx + 4 + dicePhys.z * 0.14, cy + 9 + dicePhys.z * 0.12, shR, shR * 0.64, 0, 0, Math.PI * 2);
+      dctx.fill();
+      dctx.restore();
+
+      // True 3D Rounded-Cube Mesh (6 flat faces + 12 curved cylinder edges + 8 spherical corners)
+      // Built once lazily with Blinn-Phong specular lighting wrapping smoothly around every edge!
+      if (!window.__ROUNDED_DIE_MESH) {
+        const inner = 0.72;     // flat core half-size
+        const bevelR = 0.28;    // rounded edge & corner radius (inner + bevelR === 1.0)
+        const seg = 3;          // smooth arc subdivisions per rounded edge/corner
+        const quads = [];
+
+        function addPatch(p0, p1, p2, p3, nAvg) {
+          quads.push({ p: [p0, p1, p2, p3], n: nAvg });
+        }
+
+        function mapRounded(vx, vy, vz) {
+          // Project any point on unit cube surface onto the true rounded cube surface
+          const cx = Math.max(-inner, Math.min(inner, vx));
+          const cy = Math.max(-inner, Math.min(inner, vy));
+          const cz = Math.max(-inner, Math.min(inner, vz));
+          let dx = vx - cx, dy = vy - cy, dz = vz - cz;
+          const dl = Math.hypot(dx, dy, dz);
+          if (dl < 1e-6) return { pos: [vx, vy, vz], n: [0, 0, 1] };
+          dx /= dl; dy /= dl; dz /= dl;
+          return {
+            pos: [cx + dx * bevelR, cy + dy * bevelR, cz + dz * bevelR],
+            n: [dx, dy, dz]
+          };
+        }
+
+        // Subdivide all 6 faces with extra edge rings to capture the true curved bevel & corners!
+        const stops = [-1.0, -0.88, -0.78, -0.72, 0.72, 0.78, 0.88, 1.0];
+        const m = stops.length - 1;
+        for (const f of CUBE_FACES) {
+          const [nx, ny, nz] = f.n;
+          const [ux, uy, uz] = f.u;
+          const [vx, vy, vz] = f.v;
+          const grid = [];
+          for (let iu = 0; iu <= m; iu++) {
+            const row = [];
+            const su = stops[iu];
+            for (let iv = 0; iv <= m; iv++) {
+              const sv = stops[iv];
+              const px = nx + ux * su + vx * sv;
+              const py = ny + uy * su + vy * sv;
+              const pz = nz + uz * su + vz * sv;
+              const r = mapRounded(px, py, pz);
+              // Fix exact normal on flat inner core
+              if (Math.abs(su) <= inner && Math.abs(sv) <= inner) {
+                r.n = [nx, ny, nz];
+              }
+              row.push(r);
+            }
+            grid.push(row);
+          }
+          for (let iu = 0; iu < m; iu++) {
+            for (let iv = 0; iv < m; iv++) {
+              const a = grid[iu][iv];
+              const b = grid[iu + 1][iv];
+              const c = grid[iu + 1][iv + 1];
+              const d = grid[iu][iv + 1];
+              const ax = (a.n[0] + b.n[0] + c.n[0] + d.n[0]) * 0.25;
+              const ay = (a.n[1] + b.n[1] + c.n[1] + d.n[1]) * 0.25;
+              const az = (a.n[2] + b.n[2] + c.n[2] + d.n[2]) * 0.25;
+              const al = Math.hypot(ax, ay, az) || 1;
+              const nAvg = [ax / al, ay / al, az / al];
+              // Ensure outward winding matches normal
+              const ex1 = b.pos[0] - a.pos[0], ey1 = b.pos[1] - a.pos[1], ez1 = b.pos[2] - a.pos[2];
+              const ex2 = c.pos[0] - a.pos[0], ey2 = c.pos[1] - a.pos[1], ez2 = c.pos[2] - a.pos[2];
+              const crx = ey1 * ez2 - ez1 * ey2;
+              const cry = ez1 * ex2 - ex1 * ez2;
+              const crz = ex1 * ey2 - ey1 * ex2;
+              if (crx * nAvg[0] + cry * nAvg[1] + crz * nAvg[2] >= 0) {
+                addPatch(a.pos, b.pos, c.pos, d.pos, nAvg);
+              } else {
+                addPatch(a.pos, d.pos, c.pos, b.pos, nAvg);
+              }
+            }
+          }
+        }
+        window.__ROUNDED_DIE_MESH = quads;
+      }
+
+      const mesh = window.__ROUNDED_DIE_MESH;
+      const drawList = [];
+      // Light direction (upper-left-front) and halfway vector for Blinn-Phong specular wrap
+      const lx = -0.38, ly = -0.52, lz = 0.76;
+      const hx = -0.22, hy = -0.30, hz = 0.93;
+
+      for (let i = 0; i < mesh.length; i++) {
+        const q = mesh[i];
+        const rn = qRotateVec(dicePhys.q, q.n);
+        if (rn[2] <= -0.02) continue;
+        let zSum = 0;
+        const pts = new Array(4);
+        for (let k = 0; k < 4; k++) {
+          const rv = qRotateVec(dicePhys.q, q.p[k]);
+          const persp = 1 + rv[2] * 0.14;
+          pts[k] = [cx + rv[0] * scale * persp, cy - lift + rv[1] * scale * persp];
+          zSum += rv[2];
+        }
+        drawList.push({ pts, z: zSum * 0.25, rn });
+      }
+      drawList.sort((a, b) => a.z - b.z);
+
+      // Subtle soft rim glow behind silhouette so curved contour pops cleanly off felt tray
+      for (let i = 0; i < drawList.length; i++) {
+        const { pts, rn } = drawList[i];
+        const diff = Math.max(0, rn[0] * lx + rn[1] * ly + rn[2] * lz);
+        const spec = Math.pow(Math.max(0, rn[0] * hx + rn[1] * hy + rn[2] * hz), 18);
+        const rim = Math.pow(1 - Math.max(0, rn[2]), 2.2) * 0.12;
+        const shade = Math.min(1.0, 0.56 + diff * 0.44 + rim);
+        const rC = Math.min(255, Math.round(252 * shade + spec * 72));
+        const gC = Math.min(255, Math.round(244 * shade + spec * 68));
+        const bC = Math.min(255, Math.round(224 * shade + spec * 56));
+        const col = `rgb(${rC}, ${gC}, ${bC})`;
+
+        dctx.fillStyle = col;
+        dctx.strokeStyle = col;
+        dctx.lineWidth = 0.85;
+        dctx.lineJoin = 'round';
+        dctx.beginPath();
+        dctx.moveTo(pts[0][0], pts[0][1]);
+        dctx.lineTo(pts[1][0], pts[1][1]);
+        dctx.lineTo(pts[2][0], pts[2][1]);
+        dctx.lineTo(pts[3][0], pts[3][1]);
+        dctx.closePath();
+        dctx.fill();
+        dctx.stroke();
+      }
+
+      // Draw recessed 3D pips on all visible flat faces
+      for (const f of CUBE_FACES) {
+        const rn = qRotateVec(dicePhys.q, f.n);
+        if (rn[2] <= 0.08) continue;
+        const pips = PIP_COORDS[f.val];
+        const isRed = (f.val === 1);
+        for (const [pu, pv] of pips) {
+          const p3 = [
+            f.n[0] * 1.004 + f.u[0] * (pu * 0.68) + f.v[0] * (pv * 0.68),
+            f.n[1] * 1.004 + f.u[1] * (pu * 0.68) + f.v[1] * (pv * 0.68),
+            f.n[2] * 1.004 + f.u[2] * (pu * 0.68) + f.v[2] * (pv * 0.68)
+          ];
+          const rp = qRotateVec(dicePhys.q, p3);
+          const persp = 1 + rp[2] * 0.14;
+          const px = cx + rp[0] * scale * persp;
+          const py = cy - lift + rp[1] * scale * persp;
+          const pr = Math.max(2.0, scale * 0.155 * (isRed ? 1.16 : 1.0));
+
+          // Foreshorten pip ellipse to match face normal tilt!
+          const nx2 = rn[0], ny2 = rn[1];
+          const tiltAng = Math.atan2(ny2, nx2);
+          const squish = Math.max(0.18, Math.min(1.0, rn[2]));
+
+          dctx.save();
+          dctx.translate(px, py);
+          dctx.rotate(tiltAng);
+          // Subtle inner recessed shadow rim
+          dctx.fillStyle = isRed ? '#7f1d1d' : '#0b0a14';
+          dctx.beginPath();
+          dctx.ellipse(0, 0, pr * squish, pr, 0, 0, Math.PI * 2);
+          dctx.fill();
+          // Glossy dimple fill slightly offset downward-right
+          dctx.fillStyle = isRed ? '#dc2626' : '#1e1b2e';
+          dctx.beginPath();
+          dctx.ellipse(pr * 0.08 * squish, pr * 0.08, pr * 0.82 * squish, pr * 0.82, 0, 0, Math.PI * 2);
+          dctx.fill();
+          dctx.restore();
+        }
+      }
+    }
+
+    /**      }
+    }
+
+    /**
+     * =========================================================================
+     * 7. BOARD RENDERER (WOODEN LEAF FRAME + 10x10 2.5D HIGH-GLOSS GRID +
+     *    BAMBOO LADDERS + ANIMATED SNAKES + MODULAR PAWNS + 4F BURST VFX)
+     * =========================================================================
+     */
+    const boardCanvas = document.getElementById('board-canvas');
+    const ctx = boardCanvas.getContext('2d');
+
+    // Frame geometry: outer canvas matches carved wooden board frame cleanly
+    let stagePx = 460;
+    let boardMarginTop = 0;
+    let frameSize = 460;
+    let innerX = 32, innerY = 66, innerSize = 396;
+
+    const ladderMap = new Map(GAME_CONFIG.ladders.map(l => [l.from, l.to]));
+    const snakeMap = new Map(GAME_CONFIG.snakes.map(s => [s.from, s]));
+
+    // Object pool for board VFX (4-frame burst flipbooks + additive golden stars)
+    const boardBursts = [];
+    const boardStars = [];
+    const floatingTexts = [];
+    const victoryConfetti = [];
+    const CONFETTI_COLORS = ['#facc15', '#4ade80', '#f43f5e', '#38bdf8', '#fb923c', '#c084fc', '#ffffff'];
+
+    function spawnVictoryConfetti() {
+      victoryConfetti.length = 0;
+      for (let i = 0; i < 88; i++) {
+        victoryConfetti.push({
+          x: Math.random() * stagePx,
+          y: -15 - Math.random() * stagePx * 0.45,
+          vx: (Math.random() - 0.5) * 95,
+          vy: 115 + Math.random() * 140,
+          w: 5 + Math.random() * 6,
+          h: 3 + Math.random() * 4,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 10,
+          wobble: Math.random() * Math.PI * 2,
+          color: CONFETTI_COLORS[i % CONFETTI_COLORS.length]
+        });
+      }
+    }
+    let screenTrauma = 0;
+    let hitStopTimer = 0;
+    let frogHop = 0;
+
+    function spawnBurst(x, y, scale = 0.55) {
+      boardBursts.push({ x, y, scale, t: 0, dur: 0.36 });
+      for (let i = 0; i < 10; i++) {
+        const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
+        const spd = 65 + Math.random() * 110;
+        boardStars.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 30,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 6,
+          scale: 0.1 + Math.random() * 0.09,
+          life: 0.55 + Math.random() * 0.25,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    function spawnSparkleTrail(x, y, count = 4) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 25 + Math.random() * 55;
+        boardStars.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 20,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 5,
+          scale: 0.08 + Math.random() * 0.07,
+          life: 0.45 + Math.random() * 0.2,
+          maxLife: 0.65
+        });
+      }
+    }
+
+    function showFloat(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, t: 0, dur: 1.05 });
+    }
+
+    function tileToRowCol(tile) {
+      const idx = Math.max(1, Math.min(GAME_CONFIG.totalTiles, tile)) - 1;
+      const rowFromBottom = Math.floor(idx / GAME_CONFIG.gridSize);
+      const colInRow = idx % GAME_CONFIG.gridSize;
+      const col = (rowFromBottom % 2 === 0) ? colInRow : (GAME_CONFIG.gridSize - 1 - colInRow);
+      const row = (GAME_CONFIG.gridSize - 1) - rowFromBottom;
+      return { row, col };
+    }
+
+    function tileCenter(tile) {
+      const { row, col } = tileToRowCol(tile);
+      const cell = innerSize / GAME_CONFIG.gridSize;
+      return {
+        x: innerX + (col + 0.5) * cell,
+        y: innerY + (row + 0.5) * cell
+      };
+    }
+
+    // Matches Glossy Leaf-Frame Tile Board.png warm cream / sunny yellow / bright lime palette
+    const TILE_PALETTE = [
+      { top: '#fffef5', mid: '#fdf6dc', bot: '#eadbb4', rim: '#c4ab76' }, // Cream
+      { top: '#a3e635', mid: '#74c935', bot: '#4d9c1f', rim: '#367514' }, // Lush Lime
+      { top: '#fef08a', mid: '#facc15', bot: '#d99b0b', rim: '#a87206' }  // Sunlit Gold
+    ];
+
+    function drawRoundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r);
+      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r);
+      c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+    }
+
+    function drawBambooLadder(a, b, cell) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      const railOff = Math.max(5.5, cell * 0.17);
+      const railW = Math.max(4, cell * 0.11);
+      const rungs = Math.max(4, Math.round(len / (cell * 0.45)));
+
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(ang);
+
+      // 2-layer soft cast shadow under ladder
+      ctx.save();
+      ctx.translate(4, 6);
+      ctx.strokeStyle = 'rgba(24, 19, 38, 0.34)';
+      ctx.lineWidth = railW + 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -railOff); ctx.lineTo(len, -railOff);
+      ctx.moveTo(0,  railOff); ctx.lineTo(len,  railOff);
+      ctx.stroke();
+      ctx.restore();
+
+      // Draw rungs first (under rails)
+      for (let i = 1; i < rungs; i++) {
+        const rx = (len * i) / rungs;
+        ctx.strokeStyle = '#181326';
+        ctx.lineWidth = railW * 0.95 + 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(rx, -railOff); ctx.lineTo(rx, railOff); ctx.stroke();
+
+        ctx.strokeStyle = '#e0a943';
+        ctx.lineWidth = railW * 0.85;
+        ctx.beginPath(); ctx.moveTo(rx, -railOff); ctx.lineTo(rx, railOff); ctx.stroke();
+
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = Math.max(1.2, railW * 0.25);
+        ctx.beginPath(); ctx.moveTo(rx - 0.8, -railOff + 1); ctx.lineTo(rx - 0.8, railOff - 1); ctx.stroke();
+      }
+
+      // Draw 2 bamboo side rails (2.5D ink outline + golden bamboo fill + specular highlight)
+      for (const side of [-railOff, railOff]) {
+        ctx.strokeStyle = '#181326';
+        ctx.lineWidth = railW + 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, side); ctx.lineTo(len, side); ctx.stroke();
+
+        const g = ctx.createLinearGradient(0, side - railW, 0, side + railW);
+        g.addColorStop(0, '#fef08a');
+        g.addColorStop(0.5, '#d97706');
+        g.addColorStop(1, '#78350f');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = railW;
+        ctx.beginPath(); ctx.moveTo(0, side); ctx.lineTo(len, side); ctx.stroke();
+
+        // Specular bamboo ridge along top edge of rail
+        ctx.strokeStyle = 'rgba(255, 252, 220, 0.55)';
+        ctx.lineWidth = Math.max(1.2, railW * 0.24);
+        ctx.beginPath();
+        ctx.moveTo(0, side - railW * 0.26);
+        ctx.lineTo(len, side - railW * 0.26);
+        ctx.stroke();
+
+        // Bamboo node joints between rungs
+        ctx.strokeStyle = '#6c2e09';
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < rungs; i++) {
+          const nx = (len * (i + 0.5)) / rungs;
+          ctx.beginPath();
+          ctx.moveTo(nx, side - railW * 0.5);
+          ctx.lineTo(nx, side + railW * 0.5);
+          ctx.stroke();
+        }
+
+        // Woven crisscrossed rope lashing knots at every rung joint
+        for (let i = 1; i < rungs; i++) {
+          const rx = (len * i) / rungs;
+          const kw = railW * 0.58;
+          ctx.strokeStyle = '#181326';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(rx - kw, side - kw * 0.85); ctx.lineTo(rx + kw, side + kw * 0.85);
+          ctx.moveTo(rx - kw, side + kw * 0.85); ctx.lineTo(rx + kw, side - kw * 0.85);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(rx - kw, side - kw * 0.85); ctx.lineTo(rx + kw, side + kw * 0.85);
+          ctx.moveTo(rx - kw, side + kw * 0.85); ctx.lineTo(rx + kw, side - kw * 0.85);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawAnimatedSnake(s, cell, nowSec) {
+      const headCenter = tileCenter(s.from);
+      const tail = tileCenter(s.to);
+      // Lock BOTH neck origin and head sprite to the exact same anchor so they never detach!
+      const head = { x: headCenter.x + cell * 0.04, y: headCenter.y + cell * 0.08 };
+      const dx = tail.x - head.x;
+      const dy = tail.y - head.y;
+      const len = Math.hypot(dx, dy);
+      const nx = -dy / (len || 1);
+      const ny = dx / (len || 1);
+      const waveAmp = Math.min(24, len * 0.14);
+      const curveDir = (s.from % 2 === 0 ? 1 : -1);
+      const slitherAmp = Math.min(8.5, len * 0.048);
+
+      const segs = 36;
+      const pts = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        // Base S-curve + lively traveling slither ripple; neckLock (t^0.9) glues t=0 firmly under head!
+        const env = Math.sin(t * Math.PI);
+        const neckLock = Math.pow(t, 0.9) * env;
+        const baseS = Math.sin(t * Math.PI * 2.0) * waveAmp * curveDir * env;
+        const slither = Math.sin(t * Math.PI * 2.6 - nowSec * 3.4 + s.from) * slitherAmp * neckLock;
+        pts.push({
+          x: head.x + dx * t + nx * (baseS + slither),
+          y: head.y + dy * t + ny * (baseS + slither)
+        });
+      }
+
+      const neckR = Math.max(4.6, cell * 0.125);
+      const tailR = Math.max(2.2, cell * 0.058);
+      const radAt = (t) => neckR + (tailR - neckR) * Math.pow(t, 1.05);
+
+      // Compute smooth left & right edges of tapered ribbon (zero bumpy circles!)
+      const leftPts = [];
+      const rightPts = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const pPrev = pts[Math.max(0, i - 1)];
+        const pNext = pts[Math.min(segs, i + 1)];
+        const tx = pNext.x - pPrev.x;
+        const ty = pNext.y - pPrev.y;
+        const tl = Math.hypot(tx, ty) || 1;
+        const px = -ty / tl;
+        const py = tx / tl;
+        const r = radAt(t);
+        leftPts.push({ x: pts[i].x + px * r, y: pts[i].y + py * r });
+        rightPts.push({ x: pts[i].x - px * r, y: pts[i].y - py * r });
+      }
+
+      function traceRibbonPath(ox = 0, oy = 0) {
+        ctx.beginPath();
+        ctx.moveTo(leftPts[0].x + ox, leftPts[0].y + oy);
+        for (let i = 1; i <= segs; i++) ctx.lineTo(leftPts[i].x + ox, leftPts[i].y + oy);
+        // Smooth rounded tail cap
+        const tp = pts[segs];
+        const tpPrev = pts[segs - 1];
+        const ta = Math.atan2(tp.y - tpPrev.y, tp.x - tpPrev.x);
+        ctx.arc(tp.x + ox, tp.y + oy, tailR, ta + Math.PI * 0.5, ta - Math.PI * 0.5, true);
+        for (let i = segs - 1; i >= 0; i--) ctx.lineTo(rightPts[i].x + ox, rightPts[i].y + oy);
+        ctx.closePath();
+      }
+
+      // 1. Soft Cast Shadow
+      traceRibbonPath(3.5, 5.5);
+      ctx.fillStyle = 'rgba(24, 19, 38, 0.24)';
+      ctx.fill();
+
+      // 2. Smooth 2.5D Gradient Body + Crisp Uniform #181326 Ink Outline
+      traceRibbonPath(0, 0);
+      const bg = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+      bg.addColorStop(0, s.c1);
+      bg.addColorStop(1, s.c2);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.strokeStyle = s.ink || '#181326';
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // 3. Smooth Specular Gloss Curve along upper side of body
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(1.8, neckR * 0.34);
+      ctx.beginPath();
+      for (let i = 1; i < segs - 1; i++) {
+        const hx = pts[i].x * 0.62 + rightPts[i].x * 0.38;
+        const hy = pts[i].y * 0.62 + rightPts[i].y * 0.38;
+        if (i === 1) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. Playful Bright Polka-Dot Spots along smooth ribbon
+      for (let i = 4; i < segs - 2; i += 4) {
+        const t = i / segs;
+        const p = pts[i];
+        const r = Math.max(1.8, radAt(t) * 0.46);
+        const shift = ((Math.floor(i / 4) % 2) === 0 ? -0.18 : 0.18);
+        const sx = p.x * (1 - Math.abs(shift)) + (shift > 0 ? leftPts[i].x : rightPts[i].x) * Math.abs(shift);
+        const sy = p.y * (1 - Math.abs(shift)) + (shift > 0 ? leftPts[i].y : rightPts[i].y) * Math.abs(shift);
+        ctx.fillStyle = s.spot;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+        ctx.beginPath();
+        ctx.arc(sx - r * 0.25, sy - r * 0.25, r * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. Studio-Illustrated Glossy Cartoon Snake Head Sprite (WebP RGBA 1x5 strip, locked to neck!)
+      if (IMAGES.snakeHeads) {
+        const hIdx = (s.headIdx ?? 0) % 5;
+        const bob = Math.sin(nowSec * 3.4 + s.from) * 1.1;
+        const tilt = (dx >= 0 ? -0.07 : 0.07) + Math.sin(nowSec * 2.8 + s.from) * 0.06;
+        const hSz = Math.max(22, cell * 0.66);
+
+        ctx.save();
+        ctx.translate(head.x, head.y + bob);
+        ctx.rotate(tilt);
+
+        // Soft drop shadow under head onto neck & tile
+        ctx.fillStyle = 'rgba(24, 19, 38, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(2, hSz * 0.28, hSz * 0.36, hSz * 0.18, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.drawImage(IMAGES.snakeHeads, hIdx * 256, 0, 256, 256, -hSz * 0.5, -hSz * 0.5, hSz, hSz);
+        ctx.restore();
+      }
+    }
+
+    function renderBoard(now, dt) {
+      const nowSec = now * 0.001;
+      ctx.clearRect(0, 0, stagePx, stagePx + boardMarginTop);
+
+      // Trauma screen shake
+      let sx = 0, sy = 0;
+      if (screenTrauma > 0) {
+        const mag = screenTrauma * screenTrauma * 12;
+        sx = (Math.random() - 0.5) * mag * 2;
+        sy = (Math.random() - 0.5) * mag * 2;
+        screenTrauma = Math.max(0, screenTrauma - dt * 2.4);
+      }
+
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      // 2. Dark warm wood backing behind tiles so tile gaps look carved
+      const cell = innerSize / GAME_CONFIG.gridSize;
+      ctx.fillStyle = '#5c2c0e';
+      drawRoundRect(ctx, innerX - 4, innerY - 4, innerSize + 8, innerSize + 8, 10);
+      ctx.fill();
+
+      // 3. 10x10 2.5D High-Gloss Tiles
+      const gap = Math.max(1.6, cell * 0.055);
+      const tileR = Math.max(4, cell * 0.16);
+      for (let tile = 1; tile <= GAME_CONFIG.totalTiles; tile++) {
+        const { row, col } = tileToRowCol(tile);
+        const x = innerX + col * cell + gap * 0.5;
+        const y = innerY + row * cell + gap * 0.5;
+        const w = cell - gap;
+        const h = cell - gap;
+
+        const pal = TILE_PALETTE[(row * 2 + col) % 3];
+        // Bottom 2.5D extrusion rim
+        ctx.fillStyle = pal.rim;
+        drawRoundRect(ctx, x, y + 1.5, w, h, tileR);
+        ctx.fill();
+
+        // Main 3-stop vertical gradient face
+        const g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, pal.top);
+        g.addColorStop(0.55, pal.mid);
+        g.addColorStop(1, pal.bot);
+        ctx.fillStyle = g;
+        drawRoundRect(ctx, x, y, w, h - 1.5, tileR);
+        ctx.fill();
+
+        // Top glossy specular highlight pill
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+        drawRoundRect(ctx, x + w * 0.14, y + h * 0.08, w * 0.72, h * 0.2, tileR * 0.5);
+        ctx.fill();
+
+        // Crisp dark outline
+        ctx.strokeStyle = 'rgba(74, 37, 17, 0.45)';
+        ctx.lineWidth = 1;
+        drawRoundRect(ctx, x, y, w, h - 1, tileR);
+        ctx.stroke();
+
+        // Tile Number (Tile 100 gets Golden Crown Trophy!)
+        if (tile === 100 && IMAGES.props) {
+          const pulse = 1 + Math.sin(nowSec * 5) * 0.06;
+          const tsz = cell * 0.92 * pulse;
+          ctx.drawImage(IMAGES.props, 0, 0, 256, 256, x + w * 0.5 - tsz * 0.5, y + h * 0.5 - tsz * 0.5, tsz, tsz);
+        } else {
+          const isGreen = (row * 2 + col) % 3 === 1;
+          ctx.font = `600 ${Math.max(10.5, Math.floor(cell * 0.33))}px "JungleFun", sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = isGreen ? 'rgba(240, 253, 244, 0.72)' : 'rgba(255, 251, 235, 0.8)';
+          ctx.lineWidth = 2.6;
+          ctx.strokeText(String(tile), x + 3, y + 2);
+          ctx.fillStyle = isGreen ? '#052e16' : '#3e1a05';
+          ctx.fillText(String(tile), x + 3, y + 2);
+        }
+      }
+
+      // 4. Bamboo Ladders (2.5D High-Gloss)
+      for (const l of GAME_CONFIG.ladders) {
+        drawBambooLadder(tileCenter(l.from), tileCenter(l.to), cell);
+      }
+
+      // 5. Animated Jungle Snakes (2.5D High-Gloss)
+      for (const s of GAME_CONFIG.snakes) {
+        drawAnimatedSnake(s, cell, nowSec);
+      }
+
+      // 6. Carved Wooden Leaf Frame Alpha-Cutout OVER board edges (true 2.5D occlusion!)
+      if (IMAGES.frame) {
+        ctx.drawImage(IMAGES.frame, 0, boardMarginTop, frameSize, frameSize);
+      }
+
+      // 8. Modular WebP RGBA Pawns with 2-Layer Physics Shadows & Elastic Squash-Stretch
+      const tileGroups = new Map();
+      state.players.forEach((p) => {
+        if (!tileGroups.has(p.tile)) tileGroups.set(p.tile, []);
+        tileGroups.get(p.tile).push(p);
+      });
+
+      const pawnDrawH = cell * 1.08;
+      state.players.forEach((p, idx) => {
+        const group = tileGroups.get(p.tile) || [p];
+        const posInGroup = group.indexOf(p);
+        const offX = group.length > 1 ? (posInGroup - (group.length - 1) / 2) * (cell * 0.28) : 0;
+        const drawX = p.x + offX;
+        const baseY = p.y + cell * 0.12;
+        const hopZ = p.hopZ || 0;
+
+        // Active turn golden halo ring on floor
+        if (idx === state.turnIdx && state.phase !== 'GAMEOVER') {
+          const ringPulse = 1 + Math.sin(nowSec * 7) * 0.1;
+          ctx.save();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(drawX, baseY + 2, cell * 0.36 * ringPulse, cell * 0.18 * ringPulse, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 2-Layer Physics Silhouette Shadow (shrinks & fades when hopping!)
+        const shScale = Math.max(0.45, 1 - hopZ * 0.025);
+        ctx.save();
+        ctx.fillStyle = `rgba(24, 19, 38, ${Math.max(0.14, 0.42 - hopZ * 0.012)})`;
+        ctx.beginPath();
+        ctx.ellipse(drawX, baseY + 3, cell * 0.3 * shScale, cell * 0.14 * shScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Elastic squash & stretch + idle breathing
+        const idleB = (idx === state.turnIdx) ? Math.sin(nowSec * 5.2) * 0.045 : 0;
+        const scX = (p.scaleX || 1) - idleB;
+        const scY = (p.scaleY || 1) + idleB;
+
+        if (IMAGES.pawns) {
+          const [pc, pr] = p.pawnCell;
+          ctx.save();
+          ctx.translate(drawX, baseY - hopZ);
+          if (p.hopTilt) ctx.rotate(p.hopTilt);
+          ctx.scale(scX, scY);
+          ctx.drawImage(
+            IMAGES.pawns,
+            pc * 256, pr * 256, 256, 256,
+            -pawnDrawH * 0.5, -pawnDrawH * 0.88,
+            pawnDrawH, pawnDrawH
+          );
+          ctx.restore();
+        }
+      });
+
+      // 9. 4-Frame Impact Explosion Burst Flipbooks (Additive + Crisp)
+      for (let i = boardBursts.length - 1; i >= 0; i--) {
+        const b = boardBursts[i];
+        b.t += dt;
+        if (b.t >= b.dur) { boardBursts.splice(i, 1); continue; }
+        const fIdx = Math.min(3, Math.floor((b.t / b.dur) * 4));
+        if (IMAGES.burst) {
+          const sz = 256 * b.scale;
+          ctx.save();
+          ctx.drawImage(IMAGES.burst, fIdx * 256, 0, 256, 256, b.x - sz * 0.5, b.y - sz * 0.5, sz, sz);
+          ctx.restore();
+        }
+      }
+
+      // 10. Additive Golden Star Particle Pool
+      if (IMAGES.vfx) {
+        for (let i = boardStars.length - 1; i >= 0; i--) {
+          const st = boardStars[i];
+          st.life -= dt;
+          if (st.life <= 0) { boardStars.splice(i, 1); continue; }
+          st.vy += 180 * dt;
+          st.x += st.vx * dt;
+          st.y += st.vy * dt;
+          st.rot += st.vrot * dt;
+          const a = Math.max(0, st.life / st.maxLife);
+          const sz = 256 * st.scale * (0.5 + 0.5 * a);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = a;
+          ctx.translate(st.x, st.y);
+          ctx.rotate(st.rot);
+          ctx.drawImage(IMAGES.vfx, 0, 256, 256, 256, -sz * 0.5, -sz * 0.5, sz, sz);
+          ctx.restore();
+        }
+      }
+
+      // 10b. Victory Confetti Rain across board
+      if (victoryConfetti.length > 0) {
+        for (let i = victoryConfetti.length - 1; i >= 0; i--) {
+          const cf = victoryConfetti[i];
+          cf.wobble += dt * 4.5;
+          cf.x += (cf.vx + Math.sin(cf.wobble) * 32) * dt;
+          cf.y += cf.vy * dt;
+          cf.rot += cf.vr * dt;
+          if (cf.y > stagePx + 24) {
+            if (state.phase === 'GAMEOVER') {
+              cf.y = -12;
+              cf.x = Math.random() * stagePx;
+            } else {
+              victoryConfetti.splice(i, 1);
+              continue;
+            }
+          }
+          ctx.save();
+          ctx.translate(cf.x, cf.y);
+          ctx.rotate(cf.rot);
+          ctx.scale(1, Math.max(0.25, Math.abs(Math.cos(cf.wobble))));
+          ctx.fillStyle = cf.color;
+          ctx.fillRect(-cf.w * 0.5, -cf.h * 0.5, cf.w, cf.h);
+          ctx.restore();
+        }
+      }
+
+      // 11. Floating Feedback Popups
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.t += dt;
+        if (ft.t >= ft.dur) { floatingTexts.splice(i, 1); continue; }
+        const prog = ft.t / ft.dur;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - Math.pow(prog, 2));
+        ctx.font = '600 18px "JungleFun", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#181326';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y - 16 - prog * 28);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y - 16 - prog * 28);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * =========================================================================
+     * 8. GAMEPLAY STATE MACHINE (VS BOT + PASS & PLAY + CUSTOM SLOTS + SHIELD)
+     * =========================================================================
+     */
+    const modeBadge = document.getElementById('mode-badge');
+    const playersGrid = document.getElementById('players-grid');
+    const statusBar = document.getElementById('status-bar');
+    const rollBtn = document.getElementById('roll-btn');
+    const diceResetBtn = document.getElementById('dice-reset-btn');
+    const forceFill = document.getElementById('force-fill');
+    const turnCountLabel = document.getElementById('turn-count-label');
+    const turnInfoEl = document.getElementById('turn-info');
+    const winOverlay = document.getElementById('win-overlay');
+    const winTitle = document.getElementById('win-title');
+    const winStats = document.getElementById('win-stats');
+    const shieldOverlay = document.getElementById('shield-overlay');
+    const shieldDesc = document.getElementById('shield-desc');
+    const setupModal = document.getElementById('setup-modal');
+    const slotsListEl = document.getElementById('slots-list');
+    const setupWarningEl = document.getElementById('setup-warning');
+    const setupApplyBtn = document.getElementById('setup-apply-btn');
+    const pauseModal = document.getElementById('pause-modal');
+
+    let activeSlotTypes = ['human', 'bot', 'off', 'off'];
+    let draftSlotTypes = [...activeSlotTypes];
+    let winStreak = 0;
+    let bestWins = 0;
+    let matchesFinished = 0;
+    let lastInterstitialMs = 0;
+    let matchGen = 0;
+    let isPaused = false;
+    let pendingShieldResolver = null;
+
+    const state = {
+      phase: 'IDLE',
+      players: [],
+      turnIdx: 0,
+      turnCount: 1,
+      consecutiveSixes: 0,
+      rolledValue: 0,
+      botTimer: null,
+      chargeStartMs: 0,
+      chargeForce: 0,
+      isHolding: false,
+    };
+
+    function getModeSummaryLabel(slots) {
+      const humans = slots.filter(s => s === 'human').length;
+      const bots = slots.filter(s => s === 'bot').length;
+      if (humans === 1 && bots === 1) return '1v1 VS BOT';
+      if (humans === 1 && bots === 3) return '1v3 VS BOTS';
+      if (bots === 0) return `${humans}P PASS & PLAY`;
+      if (humans === 0) return `${bots} BOTS DEMO`;
+      return `${humans}P + ${bots} BOT`;
+    }
+
+    function buildPlayersFromSlots(slots) {
+      const totalHumans = slots.filter(s => s === 'human').length;
+      let hNum = 0, bNum = 0;
+      const startPos = tileCenter(1);
+      const list = [];
+      slots.forEach((type, idx) => {
+        if (type === 'off') return;
+        const def = SLOT_DEFS[idx];
+        const isBot = (type === 'bot');
+        if (isBot) bNum++; else hNum++;
+        list.push({
+          id: idx,
+          name: isBot ? `BOT ${bNum}` : (totalHumans === 1 ? 'YOU' : `P${hNum}`),
+          color: def.color,
+          gradA: def.gradA,
+          gradB: def.gradB,
+          border: def.border,
+          pawnCell: def.pawnCell,
+          isBot,
+          tile: 1,
+          x: startPos.x,
+          y: startPos.y,
+          hopZ: 0,
+          scaleX: 1,
+          scaleY: 1,
+          shieldAvailable: !isBot,
+          laddersClimbed: 0,
+          snakesHit: 0
+        });
+      });
+      return list;
+    }
+
+    function computeTargetTile(startTile, steps) {
+      let pos = startTile + steps;
+      if (pos > GAME_CONFIG.totalTiles) pos = GAME_CONFIG.totalTiles - (pos - GAME_CONFIG.totalTiles);
+      return Math.max(1, pos);
+    }
+
+    function initGame() {
+      matchGen++;
+      clearTimeout(state.botTimer);
+      if (pendingShieldResolver) { pendingShieldResolver(false); pendingShieldResolver = null; }
+      shieldOverlay.classList.remove('visible');
+      winOverlay.classList.remove('visible');
+      victoryConfetti.length = 0;
+
+      state.phase = 'IDLE';
+      state.turnIdx = 0;
+      state.turnCount = 1;
+      state.consecutiveSixes = 0;
+      state.rolledValue = 0;
+      state.isHolding = false;
+      state.chargeForce = 0;
+      forceFill.style.width = '0%';
+      rollBtn.classList.remove('charging');
+
+      state.players = buildPlayersFromSlots(activeSlotTypes);
+      modeBadge.textContent = getModeSummaryLabel(activeSlotTypes);
+
+      randomizeDiceStartOrientation();
+      updateUI();
+
+      const first = state.players[0];
+      if (first && first.isBot) {
+        setStatus(`${first.name} throws the dice...`);
+        const gen = matchGen;
+        state.botTimer = setTimeout(() => { if (gen === matchGen) runBotTurn(); }, GAME_CONFIG.botThinkMs);
+      } else if (first) {
+        setStatus(first.name === 'YOU' ? 'Your turn! Hold to roll.' : `${first.name}'s turn! Hold to roll.`);
+      }
+    }
+
+    function setStatus(msg) { statusBar.textContent = msg; }
+
+    function updateUI() {
+      playersGrid.innerHTML = state.players.map((p, i) => `
+        <div class="p-card ${i === state.turnIdx && state.phase !== 'GAMEOVER' ? 'active' : ''}">
+          <span class="p-left">
+            <span class="p-dot" style="background:${p.color}"></span>
+            <span class="p-name">${p.name}</span>
+          </span>
+          <span class="p-right">
+            <span>#${p.tile}</span>
+          </span>
+        </div>
+      `).join('');
+
+      const cur = state.players[state.turnIdx];
+      turnCountLabel.textContent = `Round: ${state.turnCount}`;
+      const humanCount = state.players.filter(p => !p.isBot).length;
+      turnInfoEl.textContent = humanCount === 1
+        ? `Win Streak: ${winStreak}`
+        : `${state.players.length} Players`;
+
+      const isHumanTurn = cur && !cur.isBot;
+      rollBtn.disabled = !(isHumanTurn && (state.phase === 'IDLE' || state.phase === 'CHARGING'));
+      rollBtn.classList.toggle('turn-glow', Boolean(isHumanTurn && state.phase === 'IDLE'));
+      diceResetBtn.disabled = !(isHumanTurn && state.phase === 'IDLE');
+
+      if (cur && state.phase !== 'GAMEOVER') {
+        diceTrayWrap.style.borderColor = cur.border;
+        if (isHumanTurn) {
+          rollBtn.style.background = `linear-gradient(180deg, ${cur.gradA}, ${cur.gradB})`;
+          rollBtn.style.borderColor = cur.border;
+          rollBtn.textContent = cur.name === 'YOU' ? 'HOLD TO ROLL' : `${cur.name} • HOLD TO ROLL`;
+        } else {
+          rollBtn.style.background = 'linear-gradient(180deg, #57534e, #44403c)';
+          rollBtn.style.borderColor = '#a8a29e';
+          rollBtn.textContent = `${cur.name} ROLLING...`;
+        }
+      } else {
+        diceTrayWrap.style.borderColor = '#c97324';
+      }
+    }
+
+    function startCharge() {
+      AudioEngine.unlock();
+      if (isPaused || setupModal.classList.contains('visible')) return;
+      const cur = state.players[state.turnIdx];
+      if (!cur || cur.isBot || state.phase !== 'IDLE') return;
+      state.phase = 'CHARGING';
+      state.isHolding = true;
+      state.chargeStartMs = performance.now();
+      state.chargeForce = 0.15;
+      dicePhys.rattleAccum = 0;
+      rollBtn.classList.add('charging');
+      setStatus('Release to throw!');
+    }
+
+    function releaseCharge() {
+      if (!state.isHolding || state.phase !== 'CHARGING') return;
+      state.isHolding = false;
+      rollBtn.classList.remove('charging');
+      const force = state.chargeForce;
+      forceFill.style.width = '0%';
+
+      const cur = state.players[state.turnIdx];
+      const gen = matchGen;
+      state.phase = 'ROLLING';
+      frogHop = 1;
+      updateUI();
+      setStatus(
+        force < 0.35 ? 'Light toss!'
+        : force < 0.72 ? 'Medium throw!'
+        : 'Power throw!'
+      );
+      throwDiceWithPhysics(force, (val) => {
+        if (gen === matchGen) onDiceLanded(val);
+      });
+    }
+
+    function onDiceLanded(val) {
+      const p = state.players[state.turnIdx];
+      if (!p) return;
+      state.rolledValue = val;
+      executePlayerMove(val);
+    }
+
+    function offerSnakeShield(player, snake) {
+      return new Promise((resolve) => {
+        pendingShieldResolver = resolve;
+        shieldDesc.textContent = `${player.name} hit a huge snake (#${snake.from} → #${snake.to})! Activate Snake Shield to stay safe?`;
+        shieldOverlay.classList.add('visible');
+      });
+    }
+
+    async function executePlayerMove(steps) {
+      const gen = matchGen;
+      state.phase = 'MOVING';
+      updateUI();
+      const p = state.players[state.turnIdx];
+
+      const path = [];
+      let curTile = p.tile;
+      let dir = 1;
+      for (let s = 0; s < steps; s++) {
+        if (curTile === GAME_CONFIG.totalTiles) dir = -1;
+        curTile += dir;
+        path.push(curTile);
+      }
+
+      for (let i = 0; i < path.length; i++) {
+        const nextTile = path[i];
+        AudioEngine.hop(i);
+        await animatePawnTo(p, nextTile, GAME_CONFIG.stepMs, true, gen);
+        if (gen !== matchGen) return;
+        p.tile = nextTile;
+        updateUI();
+      }
+
+      // Check Ladder
+      if (ladderMap.has(p.tile)) {
+        const dest = ladderMap.get(p.tile);
+        p.laddersClimbed++;
+        AudioEngine.ladder();
+        spawnSparkleTrail(p.x, p.y, 10);
+        setStatus(`${p.name} climbs ladder #${p.tile} → #${dest}!`);
+        showFloat(p.x, p.y, `LADDER +${dest - p.tile}`, '#4ade80');
+        await animatePawnTo(p, dest, GAME_CONFIG.slideMs, false, gen);
+        if (gen !== matchGen) return;
+        p.tile = dest;
+        spawnBurst(p.x, p.y, 0.45);
+        updateUI();
+      } else if (snakeMap.has(p.tile)) {
+        const sn = snakeMap.get(p.tile);
+        const drop = sn.from - sn.to;
+        let blocked = false;
+        if (!p.isBot && p.shieldAvailable && drop >= GAME_CONFIG.snakeShieldMinDrop) {
+          blocked = await offerSnakeShield(p, sn);
+          if (gen !== matchGen) return;
+          if (blocked) {
+            p.shieldAvailable = false;
+            AudioEngine.shield();
+            spawnBurst(p.x, p.y, 0.5);
+            setStatus(`SHIELDED! ${p.name} blocked the snake at #${sn.from}!`);
+            showFloat(p.x, p.y, 'SHIELDED!', '#fde047');
+          }
+        }
+        if (!blocked) {
+          p.snakesHit++;
+          AudioEngine.snake();
+          screenTrauma = Math.min(1, screenTrauma + 0.45);
+          setStatus(`${p.name} bitten! Slides #${sn.from} → #${sn.to}`);
+          showFloat(p.x, p.y, `SNAKE -${drop}`, '#f87171');
+          await animatePawnTo(p, sn.to, GAME_CONFIG.slideMs, false, gen);
+          if (gen !== matchGen) return;
+          p.tile = sn.to;
+          updateUI();
+        }
+      }
+
+      // Check BUMP Opponent Knockback
+      if (p.tile > 1 && p.tile < GAME_CONFIG.totalTiles) {
+        for (const opp of state.players) {
+          if (opp.id !== p.id && opp.tile === p.tile) {
+            const knocked = Math.max(1, opp.tile - GAME_CONFIG.bumpKnockback);
+            AudioEngine.bump();
+            hitStopTimer = 0.045;
+            screenTrauma = Math.min(1, screenTrauma + 0.65);
+            spawnBurst(opp.x, opp.y, 0.6);
+            setStatus(`BUMP! ${p.name} knocks ${opp.name} back to #${knocked}!`);
+            showFloat(opp.x, opp.y, `BUMP -${GAME_CONFIG.bumpKnockback}`, '#fbbf24');
+            await animatePawnTo(opp, knocked, 260, true, gen);
+            if (gen !== matchGen) return;
+            opp.tile = knocked;
+            updateUI();
+          }
+        }
+      }
+
+      // Check Victory (Exact 100)
+      if (p.tile === GAME_CONFIG.totalTiles) {
+        state.phase = 'GAMEOVER';
+        matchesFinished++;
+        frogHop = 1;
+        AudioEngine.win();
+        spawnBurst(p.x, p.y, 0.72);
+
+        const humanCount = state.players.filter(pl => !pl.isBot).length;
+        if (humanCount === 1) {
+          if (!p.isBot) {
+            winStreak++;
+            bestWins++;
+            PlayablesBridge.sendScore(bestWins * 100 + Math.max(0, 60 - state.turnCount) * 5);
+          } else {
+            winStreak = 0;
+          }
+          PlayablesBridge.saveData({ bestWins, winStreak, slotTypes: activeSlotTypes });
+        }
+
+        spawnVictoryConfetti();
+        spawnBurst(stagePx * 0.3, stagePx * 0.32, 0.85);
+        spawnBurst(stagePx * 0.7, stagePx * 0.32, 0.85);
+        winTitle.textContent = (humanCount === 1 && !p.isBot) ? 'YOU WIN!' : `${p.name} WINS!`;
+        winStats.textContent = `Round ${state.turnCount} • Ladders: ${p.laddersClimbed} • Snakes: ${p.snakesHit}`;
+        winOverlay.classList.add('visible');
+        updateUI();
+
+        // Interstitial ad pacing on natural match end
+        const nowMs = Date.now();
+        if (matchesFinished % GAME_CONFIG.interstitialEveryMatches === 0 && (nowMs - lastInterstitialMs) > GAME_CONFIG.interstitialCooldownMs) {
+          lastInterstitialMs = nowMs;
+          PlayablesBridge.requestInterstitialAd();
+        }
+        return;
+      }
+
+      // Bonus Roll on 6
+      if (state.rolledValue === 6 && state.consecutiveSixes < GAME_CONFIG.maxConsecutiveSixes - 1) {
+        state.consecutiveSixes++;
+        keepDiceLastOrientation();
+        setStatus(`${p.name} rolled 6! BONUS ROLL!`);
+        showFloat(p.x, p.y, 'BONUS 6!', '#fde047');
+        state.phase = 'IDLE';
+        updateUI();
+        if (p.isBot) {
+          state.botTimer = setTimeout(() => { if (gen === matchGen) runBotTurn(); }, GAME_CONFIG.botThinkMs);
+        }
+        return;
+      }
+
+      // Advance Turn
+      state.consecutiveSixes = 0;
+      state.turnIdx = (state.turnIdx + 1) % state.players.length;
+      if (state.turnIdx === 0) state.turnCount++;
+      state.phase = 'IDLE';
+      keepDiceLastOrientation();
+      updateUI();
+
+      const nextP = state.players[state.turnIdx];
+      if (nextP.isBot) {
+        setStatus(`${nextP.name} throws the dice...`);
+        state.botTimer = setTimeout(() => { if (gen === matchGen) runBotTurn(); }, GAME_CONFIG.botThinkMs);
+      } else {
+        setStatus(nextP.name === 'YOU' ? 'Your turn! Hold to roll.' : `${nextP.name}'s turn! Hold to roll.`);
+      }
+    }
+
+    function runBotTurn() {
+      if (isPaused || state.phase !== 'IDLE') return;
+      const p = state.players[state.turnIdx];
+      if (!p || !p.isBot) return;
+      const gen = matchGen;
+      state.phase = 'ROLLING';
+      frogHop = 1;
+      updateUI();
+      const botForce = 0.25 + Math.random() * 0.7;
+      throwDiceWithPhysics(botForce, (val) => {
+        if (gen === matchGen) onDiceLanded(val);
+      });
+    }
+
+    function animatePawnTo(pawn, targetTile, durationMs, hop, gen) {
+      return new Promise((resolve) => {
+        const fromX = pawn.x, fromY = pawn.y;
+        const dst = tileCenter(targetTile);
+        const dirSign = dst.x >= fromX ? 1 : -1;
+        const start = performance.now();
+        function step(now) {
+          if (gen !== matchGen) { resolve(); return; }
+          if (isPaused) { requestAnimationFrame(step); return; }
+          const t = Math.min(1, (now - start) / durationMs);
+          if (hop) {
+            if (t < 0.14) {
+              // Phase 1: Cute anticipation crouch before springing off
+              const c = Math.sin((t / 0.14) * Math.PI * 0.5);
+              pawn.x = fromX;
+              pawn.y = fromY;
+              pawn.hopZ = 0;
+              pawn.scaleX = 1 + c * 0.24;
+              pawn.scaleY = 1 - c * 0.22;
+              pawn.hopTilt = -dirSign * c * 0.08;
+            } else if (t < 0.80) {
+              // Phase 2: High, bouncy cartoon arc + playful mid-air lean
+              const u = (t - 0.14) / 0.66;
+              const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+              const arc = Math.sin(u * Math.PI);
+              pawn.x = fromX + (dst.x - fromX) * ease;
+              pawn.y = fromY + (dst.y - fromY) * ease;
+              pawn.hopZ = arc * 30;
+              pawn.scaleX = 1 - arc * 0.20;
+              pawn.scaleY = 1 + arc * 0.26;
+              pawn.hopTilt = dirSign * Math.sin(u * Math.PI * 2) * 0.16;
+            } else {
+              // Phase 3: Juicy jelly-squash landing & elastic rebound
+              const l = (t - 0.80) / 0.20;
+              const sq = Math.sin(l * Math.PI);
+              pawn.x = dst.x;
+              pawn.y = dst.y;
+              pawn.hopZ = 0;
+              pawn.scaleX = 1 + sq * 0.28;
+              pawn.scaleY = 1 - sq * 0.25;
+              pawn.hopTilt = dirSign * Math.sin(l * Math.PI) * 0.07;
+            }
+          } else {
+            const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            pawn.x = fromX + (dst.x - fromX) * ease;
+            pawn.y = fromY + (dst.y - fromY) * ease;
+            pawn.hopZ = Math.sin(t * Math.PI) * 10;
+            pawn.scaleX = 1.08;
+            pawn.scaleY = 0.92;
+            pawn.hopTilt = Math.sin(t * Math.PI * 5) * 0.14;
+          }
+          if (t < 1) requestAnimationFrame(step);
+          else {
+            pawn.x = dst.x; pawn.y = dst.y;
+            pawn.hopZ = 0; pawn.scaleX = 1; pawn.scaleY = 1; pawn.hopTilt = 0;
+            resolve();
+          }
+        }
+        requestAnimationFrame(step);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 9. MATCH SETUP MODAL & LIFECYCLE CONTROLS
+     * =========================================================================
+     */
+    function openSetupModal() {
+      AudioEngine.unlock();
+      AudioEngine.click();
+      draftSlotTypes = [...activeSlotTypes];
+      renderSetupModal();
+      setupModal.classList.add('visible');
+    }
+    function closeSetupModal() { setupModal.classList.remove('visible'); }
+
+    function renderSetupModal() {
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        const preset = PRESETS[btn.dataset.preset];
+        btn.classList.toggle('active', Boolean(preset && preset.every((v, i) => v === draftSlotTypes[i])));
+      });
+
+      slotsListEl.innerHTML = SLOT_DEFS.map((def, idx) => {
+        const cur = draftSlotTypes[idx];
+        return `
+          <div class="slot-row">
+            <span class="slot-label">
+              <span class="p-dot" style="background:${def.color}"></span>
+              Slot ${def.slot}
+            </span>
+            <div class="seg-group">
+              <button class="seg-btn ${cur === 'human' ? 'active human' : ''}" data-slot="${idx}" data-type="human" type="button">HUMAN</button>
+              <button class="seg-btn ${cur === 'bot'   ? 'active bot'   : ''}" data-slot="${idx}" data-type="bot"   type="button">BOT</button>
+              <button class="seg-btn ${cur === 'off'   ? 'active off'   : ''}" data-slot="${idx}" data-type="off"   type="button">OFF</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const valid = draftSlotTypes.filter(t => t !== 'off').length >= 2;
+      setupWarningEl.classList.toggle('visible', !valid);
+      setupApplyBtn.disabled = !valid;
+    }
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioEngine.click();
+        const preset = PRESETS[btn.dataset.preset];
+        if (!preset) return;
+        draftSlotTypes = [...preset];
+        renderSetupModal();
+      });
+    });
+
+    slotsListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      AudioEngine.click();
+      const idx = Number(btn.dataset.slot);
+      const type = btn.dataset.type;
+      if (Number.isInteger(idx) && (type === 'human' || type === 'bot' || type === 'off')) {
+        draftSlotTypes[idx] = type;
+        renderSetupModal();
+      }
+    });
+
+    document.getElementById('btn-setup').addEventListener('click', openSetupModal);
+    document.getElementById('win-setup-btn').addEventListener('click', openSetupModal);
+    document.getElementById('setup-close-x').addEventListener('click', closeSetupModal);
+    document.getElementById('setup-cancel-btn').addEventListener('click', closeSetupModal);
+    setupModal.addEventListener('click', (e) => { if (e.target === setupModal) closeSetupModal(); });
+
+    setupApplyBtn.addEventListener('click', () => {
+      if (draftSlotTypes.filter(t => t !== 'off').length < 2) return;
+      AudioEngine.click();
+      activeSlotTypes = [...draftSlotTypes];
+      winStreak = 0;
+      PlayablesBridge.saveData({ slotTypes: activeSlotTypes });
+      closeSetupModal();
+      initGame();
+    });
+
+    document.getElementById('btn-use-shield').addEventListener('click', async () => {
+      AudioEngine.click();
+      shieldOverlay.classList.remove('visible');
+      const ok = await PlayablesBridge.requestRewardedAd('snake_shield');
+      if (pendingShieldResolver) {
+        const res = pendingShieldResolver;
+        pendingShieldResolver = null;
+        res(Boolean(ok));
+      }
+    });
+    document.getElementById('btn-skip-shield').addEventListener('click', () => {
+      AudioEngine.click();
+      shieldOverlay.classList.remove('visible');
+      if (pendingShieldResolver) {
+        const res = pendingShieldResolver;
+        pendingShieldResolver = null;
+        res(false);
+      }
+    });
+
+    document.getElementById('resume-btn').addEventListener('click', () => {
+      AudioEngine.click();
+      resumeGame();
+    });
+
+    function pauseGame() {
+      if (isPaused) return;
+      isPaused = true;
+      AudioEngine.syncEnabled(false);
+      pauseModal.classList.add('visible');
+    }
+
+    function resumeGame() {
+      if (!isPaused) return;
+      isPaused = false;
+      pauseModal.classList.remove('visible');
+      AudioEngine.syncEnabled(PlayablesBridge.effectiveAudioEnabled);
+      lastFrameMs = performance.now();
+    }
+
+    /**
+     * =========================================================================
+     * 10. RESPONSIVE RESIZE & 60 FPS FIXED-CLAMPED MAIN LOOP
+     * =========================================================================
+     */
+    function resize() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Full-bleed bg-fx canvas
+      bgW = vw; bgH = vh;
+      bgCanvas.width = Math.floor(vw * dpr);
+      bgCanvas.height = Math.floor(vh * dpr);
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Responsive board sizing across 9:21, 9:16, 3:4, 1:1, 16:9
+      const isLandscape = vw / vh >= 6 / 5;
+      const availW = isLandscape ? vw - 350 : vw - 18;
+      const availH = isLandscape ? vh - 26 : vh - 278;
+      frameSize = Math.max(240, Math.min(600, Math.floor(Math.min(availW, availH))));
+      boardMarginTop = 0;
+      stagePx = frameSize;
+
+      // Exact inner hole ratios of board_frame_cutout.webp
+      const inset = Math.round(frameSize * 0.056);
+      innerX = inset;
+      innerY = boardMarginTop + inset;
+      innerSize = frameSize - inset * 2;
+
+      boardCanvas.style.width = stagePx + 'px';
+      boardCanvas.style.height = (stagePx + boardMarginTop) + 'px';
+      boardCanvas.width = Math.floor(stagePx * dpr);
+      boardCanvas.height = Math.floor((stagePx + boardMarginTop) * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Dice tray canvas
+      const trayRect = diceTrayWrap.getBoundingClientRect();
+      dicePhys.w = Math.max(180, Math.floor(trayRect.width));
+      dicePhys.h = Math.max(92, Math.floor(trayRect.height));
+      diceCanvas.width = Math.floor(dicePhys.w * dpr);
+      diceCanvas.height = Math.floor(dicePhys.h * dpr);
+      dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dicePhys.x = Math.max(28, Math.min(dicePhys.w - 28, dicePhys.x));
+      dicePhys.y = Math.max(28, Math.min(dicePhys.h - 28, dicePhys.y));
+
+      // Keep pawn positions anchored to their exact tile on resize (never reset progress!)
+      state.players.forEach((p) => {
+        const c = tileCenter(p.tile);
+        p.x = c.x; p.y = c.y;
+      });
+    }
+
+    let lastFrameMs = performance.now();
+    function mainLoop(now) {
+      requestAnimationFrame(mainLoop);
+      if (isPaused) return;
+      const rawDt = Math.min(0.033, Math.max(0.001, (now - lastFrameMs) / 1000));
+      lastFrameMs = now;
+
+      if (hitStopTimer > 0) {
+        hitStopTimer -= rawDt;
+        renderBoard(now, 0);
+        return;
+      }
+
+      if (state.isHolding && state.phase === 'CHARGING') {
+        const held = now - state.chargeStartMs;
+        state.chargeForce = Math.min(1, 0.15 + (held / GAME_CONFIG.maxHoldChargeMs) * 0.85);
+        forceFill.style.width = `${(state.chargeForce * 100).toFixed(1)}%`;
+        const wobble = qFromAxisAngle(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, 0.08 * state.chargeForce);
+        dicePhys.q = qNorm(qMul(wobble, dicePhys.q));
+        dicePhys.rattleAccum += rawDt;
+        if (dicePhys.rattleAccum > 0.085) {
+          dicePhys.rattleAccum = 0;
+          AudioEngine.diceRattle();
+        }
+      }
+
+      stepDicePhysics(rawDt);
+      renderDiceTray();
+      updateAndRenderBg(rawDt, now);
+      renderBoard(now, rawDt);
+    }
+
+    // Input bindings (Touch + Mouse + Keyboard; NEVER preventDefault on Escape!)
+    [rollBtn, diceCanvas].forEach((el) => {
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); startCharge(); });
+    });
+    window.addEventListener('pointerup', () => releaseCharge());
+    window.addEventListener('pointercancel', () => releaseCharge());
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape') {
+        if (setupModal.classList.contains('visible')) closeSetupModal();
+        return;
+      }
+      if (setupModal.classList.contains('visible') || isPaused) return;
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        if (state.phase === 'IDLE') startCharge();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); releaseCharge(); }
+    });
+
+
+    diceResetBtn.addEventListener('click', () => {
+      if (state.phase !== 'IDLE') return;
+      const cur = state.players[state.turnIdx];
+      if (!cur || cur.isBot) return;
+      AudioEngine.click();
+      randomizeDiceStartOrientation();
+      setStatus(`Dice reset! Start: ${readTopFaceValue()}`);
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => { AudioEngine.click(); initGame(); });
+    document.getElementById('rematch-btn').addEventListener('click', () => { AudioEngine.click(); initGame(); });
+
+    window.addEventListener('resize', resize);
+
+    // Strict YouTube Playables SDK v1 Boot Sequence
+    (async function boot() {
+      resize();
+      await Promise.all([loadAllAssets(), document.fonts ? document.fonts.ready : Promise.resolve()]);
+
+      // Populate overlay icons directly from props_vfx_atlas WebP RGBA
+      if (IMAGES.props) {
+        document.getElementById('trophy-icon-img').src = extractSpriteDataUrl(IMAGES.props, 0, 0, 256);
+        document.getElementById('shield-icon-img').src = extractSpriteDataUrl(IMAGES.props, 1, 0, 256);
+      }
+
+      // 1. Render initial frame & signal firstFrameReady
+      updateAndRenderBg(0.016, performance.now());
+      renderBoard(performance.now(), 0.016);
+      PlayablesBridge.firstFrameReady();
+
+      // 2. Bind lifecycle callbacks
+      PlayablesBridge.bindLifecycle({
+        onPause: () => pauseGame(),
+        onResume: () => resumeGame(),
+        onAudioChange: (en) => AudioEngine.syncEnabled(en)
+      });
+
+      // 3. Load cloud save BEFORE gameReady() or any saveData()
+      const saved = await PlayablesBridge.loadData();
+      bestWins = Number(saved.bestWins) || 0;
+      winStreak = Number(saved.winStreak) || 0;
+      if (Array.isArray(saved.slotTypes) && saved.slotTypes.length === 4) {
+        activeSlotTypes = saved.slotTypes;
+      }
+
+      initGame();
+      PlayablesBridge.gameReady();
+      requestAnimationFrame(mainLoop);
+    })();
+  </script>
+</body>
+</html>
