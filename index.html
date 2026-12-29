@@ -697,7 +697,7 @@
     }
     #kamidi-splash.hide { opacity: 0; transform: scale(1.07); pointer-events: none; }
     .kamidi-glow {
-      position: absolute; width: min(78vw, 380px); height: min(78vw, 380px); border-radius: 50%;
+      position: absolute; width: min(86vw, 680px); height: min(86vw, 680px); border-radius: 50%;
       background: radial-gradient(circle, rgba(253, 224, 71, 0.28) 0%, rgba(253, 224, 71, 0) 70%);
       animation: kamidiHalo 2.2s ease-in-out infinite alternate; pointer-events: none;
     }
@@ -708,11 +708,11 @@
     }
     .kamidi-char {
       display: inline-block; font-family: 'Fredoka', 'JungleFun', 'Comic Sans MS', sans-serif;
-      font-size: clamp(2.5rem, 11vw, 4.3rem); font-weight: 700; line-height: 1.05;
+      font-size: clamp(3.2rem, 12vw, 7.6rem); font-weight: 700; line-height: 1.05;
       color: #ffe866;
-      -webkit-text-stroke: clamp(3px, 0.9vw, 5px) #4a2109;
+      -webkit-text-stroke: clamp(4px, 0.9vw, 8px) #4a2109;
       paint-order: stroke fill;
-      text-shadow: 0 4px 0 #4a2109, 0 8px 16px rgba(0, 0, 0, 0.42);
+      text-shadow: 0 6px 0 #4a2109, 0 12px 24px rgba(0, 0, 0, 0.42);
       opacity: 0; transform-origin: center bottom;
       animation:
         kamidiPop 0.86s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
@@ -722,7 +722,7 @@
     .kamidi-char.labs {
       color: #7bf1a8;
       -webkit-text-stroke-color: #133b20;
-      text-shadow: 0 4px 0 #133b20, 0 8px 16px rgba(0, 0, 0, 0.42);
+      text-shadow: 0 6px 0 #133b20, 0 12px 24px rgba(0, 0, 0, 0.42);
     }
     @keyframes kamidiPop {
       0%   { opacity: 0; transform: translateY(36px) scale(0.35, 0.25) rotate(-8deg); }
@@ -736,14 +736,14 @@
       50%      { transform: translateY(-6px) scale(1.03, 0.98); }
     }
     .kamidi-spark {
-      position: absolute; width: 12px; height: 12px; border-radius: 50%;
-      background: #fde047; box-shadow: 0 0 12px #fde047;
+      position: absolute; width: 16px; height: 16px; border-radius: 50%;
+      background: #fde047; box-shadow: 0 0 16px #fde047;
       opacity: 0; animation: kamidiSpark 1.6s ease-in-out infinite;
     }
-    .kamidi-spark.s1 { top: -12px; left: 8%; animation-delay: 0.25s; }
-    .kamidi-spark.s2 { top: -16px; right: 10%; width: 10px; height: 10px; background: #86efac; box-shadow: 0 0 12px #86efac; animation-delay: 0.6s; }
-    .kamidi-spark.s3 { bottom: -6px; left: 24%; width: 8px; height: 8px; animation-delay: 0.95s; }
-    .kamidi-spark.s4 { bottom: -8px; right: 20%; width: 9px; height: 9px; background: #fca5a5; box-shadow: 0 0 10px #fca5a5; animation-delay: 0.45s; }
+    .kamidi-spark.s1 { top: -16px; left: 6%; animation-delay: 0.25s; }
+    .kamidi-spark.s2 { top: -20px; right: 8%; width: 14px; height: 14px; background: #86efac; box-shadow: 0 0 16px #86efac; animation-delay: 0.6s; }
+    .kamidi-spark.s3 { bottom: -8px; left: 22%; width: 11px; height: 11px; animation-delay: 0.95s; }
+    .kamidi-spark.s4 { bottom: -10px; right: 18%; width: 12px; height: 12px; background: #fca5a5; box-shadow: 0 0 14px #fca5a5; animation-delay: 0.45s; }
     @keyframes kamidiSpark {
       0%, 100% { opacity: 0; transform: scale(0.3) translateY(6px); }
       50%      { opacity: 0.95; transform: scale(1.15) translateY(-6px); }
